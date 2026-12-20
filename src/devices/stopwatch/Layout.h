@@ -9,6 +9,7 @@ constexpr int PLAY_X = 233, PREV_X = 100, NEXT_X = 366, TRANSPORT_Y = 300;
 constexpr int PLAY_R = 60, HIT_R = 62; // HIT_R: tap radius for every round button
 constexpr int MINUS_X = 150, PLUS_X = 316, STEP_Y = 340, STEP_R = 38;
 constexpr int RING_R = 215, RING_W = 22; // 270 degree arc, open at the bottom
+constexpr int PICK_Y0 = 130, PICK_H = 84, PICK_PITCH = 100, PICK_ROWS = 3;
 constexpr int ROW_Y0 = 108, ROW_H = 60, ROW_PITCH = 70, ROWS_VISIBLE = 4;
 inline bool inCircle(int x, int y, int cx, int cy, int r) {
     const int dx = x - cx, dy = y - cy;

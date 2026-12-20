@@ -63,7 +63,13 @@ The StopWatch controls a Sonos *session*: the selected room together with every 
 |---|---|---|
 | Player | Session name, title, artist | Tap play/pause, previous or next |
 | Volume | Volume of the whole session | Tap − or + for one step; hold to keep stepping |
-| Speakers | All rooms, with the ones in the session marked | View only for now |
+| Speakers | All rooms, with the ones in the session marked | Tap a room to add it to or remove it from the session; drag to scroll |
+
+A room that is playing something else says so on the Speakers screen; adding it stops that and pulls it into the session. The last room of a session cannot be removed. If you remove the room the watch was following, it keeps controlling the rooms that go on playing.
+
+When another session is playing, a small arrow appears next to the session name on the Player. Tap the name to open the session picker, then tap a session to control it. Tapping the current session, swiping or pressing a button closes the picker.
+
+Adding a room that was leading another multi-room session is a single Sonos request with no hand-over; what the rest of that session then does is up to Sonos. Observed behaviour: not yet recorded.
 
 Button A toggles play/pause and button B cycles through the screens; verify which physical button is which on your unit. A swipe never triggers a control, and a touch that drifts off a button is ignored.
 
@@ -110,7 +116,7 @@ On any machine with a C++17 compiler (Linux/macOS, Windows via WSL or Git Bash w
 ./tests/run.sh
 ```
 
-The runner compiles the same platform-independent sources and vendored TinyXML2 used by the firmware. No platform packages or Sonos hardware are needed. It checks SOAP envelopes, XML parsing, SSDP, topology, stable selection, destination routing, volume bounds, metadata decoding, HTTP failures and SOAP faults. CI also runs `pio run -e sticks3 -e stopwatch`.
+The runner compiles the same platform-independent sources and vendored TinyXML2 used by the firmware. No platform packages or Sonos hardware are needed. It checks SOAP envelopes, XML parsing, SSDP, topology, stable selection, destination routing, volume bounds, metadata decoding, HTTP failures and SOAP faults, as well as session derivation, session volume, join and leave, touch gesture recognition, volume stepping and UTF-8 clipping. CI also runs `pio run -e sticks3 -e stopwatch`.
 
 ## Hardware and protocol references
 
@@ -129,6 +135,6 @@ The configuration uses ESP32-S3 DevKitC as a generic target for both devices, wi
 
 ## Known limitations / next steps
 
-Not implemented: favourites, artwork, grouping/ungrouping, mute, group volume, Wi-Fi setup portal, OTA, gestures, deep sleep, and full international-font support. Western European accented letters (Latin-1) are shown using the built-in font; other scripts appear as question marks. Long titles are clipped. Metadata may be unavailable for certain sources. No realtime event subscriptions: polling provides eventual consistency. A fixed seed is IPv4 only. A command can wait behind an outstanding HTTP poll, especially for an unreachable speaker; the UI remains responsive but this is not a hard realtime control system.
+Grouping, ungrouping and session (group) volume exist on the StopWatch only; the StickS3 controls one room and its volume. Not implemented on either device: favourites, artwork, mute, per-speaker volume within a session, Wi-Fi setup portal, OTA, deep sleep, and full international-font support. Western European accented letters (Latin-1) are shown using the built-in font; other scripts appear as question marks. Long titles are clipped. Metadata may be unavailable for certain sources. No realtime event subscriptions: polling provides eventual consistency. A fixed seed is IPv4 only. A command can wait behind an outstanding HTTP poll, especially for an unreachable speaker; the UI remains responsive but this is not a hard realtime control system.
 
 This is an initial firmware release, not a certified Sonos accessory. Test physical button mapping, display orientation, USB flashing, network operation, and power consumption on your unit before relying on it.

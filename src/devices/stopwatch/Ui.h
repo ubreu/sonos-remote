@@ -25,6 +25,7 @@ class Ui {
     void go(int direction, bool wrap);
     void tap(const remote::Gesture& g);
     void stepVolume(const remote::Gesture& g, uint32_t now);
+    void tapPicker(const remote::Gesture& g);
     void tapSpeaker(const remote::Gesture& g, uint32_t now);
     void settleSpeakers(uint32_t now);
     void render();

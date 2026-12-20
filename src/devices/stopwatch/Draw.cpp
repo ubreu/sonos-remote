@@ -68,7 +68,14 @@ void dots(LovyanGFX& d, Screen screen) {
                            int(screen) == i ? COLOR_WHITE : COLOR_DOT);
 }
 void player(LovyanGFX& d, const Snapshot& s, const View& v) {
-    label(d, bodyFace, COLOR_MUTED, currentSessionName(s), NAME_Y);
+    use(d, bodyFace, COLOR_MUTED);
+    const auto name = fit(d, bodyFace, currentSessionName(s), 2 * chordHalfWidth(NAME_Y) - 56);
+    d.drawString(name.c_str(), CX, NAME_Y);
+    if (otherSessionPlaying(s)) {
+        // Marks the name as tappable: it opens the session picker.
+        const int x = CX + d.textWidth(name.c_str()) / 2 + 18;
+        d.fillTriangle(x - 8, NAME_Y - 5, x + 8, NAME_Y - 5, x, NAME_Y + 6, COLOR_ACCENT);
+    }
     const bool problem = !s.message.empty() || !s.available;
     if (problem)
         label(d, bodyFace, COLOR_WARN, s.message.empty() ? "No room available" : s.message,
@@ -95,6 +102,24 @@ void player(LovyanGFX& d, const Snapshot& s, const View& v) {
         d.fillRect(PLAY_X + 6, y - 26, 14, 52, icon);
     } else
         d.fillTriangle(PLAY_X - 16, y - 28, PLAY_X - 16, y + 28, PLAY_X + 28, y, icon);
+}
+void picker(LovyanGFX& d, const Snapshot& s) {
+    label(d, bodyFace, COLOR_WHITE, "Sessions", 92);
+    const auto rows = pickerSessions(s);
+    for (size_t i = 0; i < rows.size(); i++) {
+        const auto& session = s.sessions[rows[i]];
+        const int y = PICK_Y0 + int(i) * PICK_PITCH, yc = y + PICK_H / 2;
+        const int half = std::min(chordHalfWidth(y), chordHalfWidth(y + PICK_H));
+        d.fillSmoothRoundRect(CX - half, y, 2 * half, PICK_H, PICK_H / 2,
+                              i == 0 ? COLOR_MEMBER : COLOR_PANEL);
+        const int textX = CX - half + 40, textW = 2 * half - 72;
+        use(d, bodyFace, COLOR_WHITE);
+        d.setTextDatum(middle_left);
+        d.drawString(fit(d, bodyFace, session.name, textW).c_str(), textX, yc - 14);
+        use(d, smallFace, i == 0 ? COLOR_ACCENT : COLOR_MUTED);
+        d.setTextDatum(middle_left);
+        d.drawString(fit(d, smallFace, session.title, textW).c_str(), textX, yc + 18);
+    }
 }
 void volume(LovyanGFX& d, const Snapshot& s, const View& v) {
     const int inner = RING_R - RING_W / 2, outer = RING_R + RING_W / 2;
@@ -187,7 +212,10 @@ void drawScreen(LovyanGFX& d, const Snapshot& s, const View& v) {
     d.fillScreen(COLOR_BG);
     switch (v.screen) {
     case Screen::Player:
-        player(d, s, v);
+        if (v.pickerOpen)
+            picker(d, s);
+        else
+            player(d, s, v);
         break;
     case Screen::Volume:
         volume(d, s, v);
@@ -198,5 +226,23 @@ void drawScreen(LovyanGFX& d, const Snapshot& s, const View& v) {
     }
     if (!v.notice.empty())
         label(d, smallFace, COLOR_WARN, v.notice, NOTICE_Y);
-    dots(d, v.screen);
+    if (!v.pickerOpen)
+        dots(d, v.screen);
+}
+std::vector<int> pickerSessions(const Snapshot& s) {
+    std::vector<int> rows;
+    const int current = remote::sessionOf(s.sessions, s.selected);
+    if (current >= 0)
+        rows.push_back(current);
+    for (size_t i = 0; i < s.sessions.size() && rows.size() < size_t(PICK_ROWS); i++)
+        if (int(i) != current && s.sessions[i].playing)
+            rows.push_back(int(i));
+    return rows;
+}
+bool otherSessionPlaying(const Snapshot& s) {
+    const int current = remote::sessionOf(s.sessions, s.selected);
+    for (size_t i = 0; i < s.sessions.size(); i++)
+        if (int(i) != current && s.sessions[i].playing)
+            return true;
+    return false;
 }

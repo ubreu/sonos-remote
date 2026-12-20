@@ -42,9 +42,35 @@ void Ui::go(int direction, bool wrap) {
     view.screen = Screen(next);
     dirty = true;
 }
+// Any tap closes the picker; one on another session selects it first.
+void Ui::tapPicker(const remote::Gesture& g) {
+    const auto& s = latest;
+    const auto rows = pickerSessions(s);
+    for (size_t i = 1; i < rows.size(); i++) {
+        const int y = PICK_Y0 + int(i) * PICK_PITCH;
+        const int half = std::min(chordHalfWidth(y), chordHalfWidth(y + PICK_H));
+        if (g.y < y || g.y >= y + PICK_H || g.x < CX - half || g.x > CX + half)
+            continue;
+        const auto& session = s.sessions[rows[i]];
+        const bool visible = std::find(session.roomIds.begin(), session.roomIds.end(),
+                                       session.coordinatorId) != session.roomIds.end();
+        send(CommandType::Select, visible ? session.coordinatorId : session.roomIds[0]);
+    }
+    view.pickerOpen = false;
+    dirty = true;
+}
 void Ui::tap(const remote::Gesture& g) {
     const auto& s = latest;
     if (view.screen == Screen::Player) {
+        if (view.pickerOpen) {
+            tapPicker(g);
+            return;
+        }
+        if (otherSessionPlaying(s) && g.y >= NAME_Y - 30 && g.y <= NAME_Y + 30) {
+            view.pickerOpen = true;
+            dirty = true;
+            return;
+        }
         if (!s.available)
             return;
         if (inCircle(g.x, g.y, PLAY_X, TRANSPORT_Y, HIT_R))
@@ -131,10 +157,19 @@ void Ui::update() {
         if (!buttonDown)
             swallowButtons = false;
     } else {
-        if (M5.BtnA.wasReleased() && s.available)
-            send(CommandType::Toggle, s.selected);
-        if (M5.BtnB.wasReleased())
-            go(1, true);
+        const bool a = M5.BtnA.wasReleased(), b = M5.BtnB.wasReleased();
+        if (view.pickerOpen) {
+            // While the picker is open either button only closes it.
+            if (a || b) {
+                view.pickerOpen = false;
+                dirty = true;
+            }
+        } else {
+            if (a && s.available)
+                send(CommandType::Toggle, s.selected);
+            if (b)
+                go(1, true);
+        }
     }
 
     if (swallowTouch) {
@@ -165,7 +200,11 @@ void Ui::update() {
         default: // the touch ended
             view.pressed = false;
             dirty = true;
-            if (g.type == GestureType::SwipeLeft)
+            const bool swipe =
+                g.type == GestureType::SwipeLeft || g.type == GestureType::SwipeRight;
+            if (swipe && view.pickerOpen)
+                view.pickerOpen = false; // a swipe only closes the picker
+            else if (g.type == GestureType::SwipeLeft)
                 go(1, false);
             else if (g.type == GestureType::SwipeRight)
                 go(-1, false);
@@ -182,6 +221,10 @@ void Ui::update() {
     }
 
     settleSpeakers(now);
+    if (view.pickerOpen && !otherSessionPlaying(s)) {
+        view.pickerOpen = false;
+        dirty = true;
+    }
     stepper.sync(s.playback.groupVolume, s.playback.groupVolumeKnown && s.available, now);
     if (const int delta = stepper.takePending(now))
         send(CommandType::VolumeBy, s.selected, delta);
@@ -197,9 +240,10 @@ void Ui::update() {
         const bool wasOff = screenOff;
         brightness = newBrightness;
         screenOff = brightness == 0;
-        if (screenOff)
+        if (screenOff) {
             M5.Display.fillScreen(TFT_BLACK); // an AMOLED showing black is off
-        else if (wasOff) {
+            view.pickerOpen = false;
+        } else if (wasOff) {
             view.screen = Screen::Player;
             view.pickerOpen = false;
             view.pressed = false;
