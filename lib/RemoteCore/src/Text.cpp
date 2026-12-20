@@ -57,4 +57,30 @@ std::string displayText(const std::string& utf8) {
     }
     return out;
 }
+namespace {
+// Bytes in the unit starting at `i`: a lead byte plus the continuation bytes actually present.
+size_t unitSize(const std::string& s, size_t i) {
+    const unsigned char c = static_cast<unsigned char>(s[i]);
+    const size_t want = c >= 0xF0 && c < 0xF8   ? 4
+                        : c >= 0xE0 && c < 0xF0 ? 3
+                        : c >= 0xC0 && c < 0xE0 ? 2
+                                                : 1;
+    size_t n = 1;
+    while (n < want && i + n < s.size() && (static_cast<unsigned char>(s[i + n]) & 0xC0) == 0x80)
+        ++n;
+    return n;
+}
+} // namespace
+std::string utf8Prefix(const std::string& utf8, size_t count) {
+    size_t i = 0;
+    while (i < utf8.size() && count-- > 0)
+        i += unitSize(utf8, i);
+    return utf8.substr(0, i);
+}
+size_t utf8Length(const std::string& utf8) {
+    size_t n = 0;
+    for (size_t i = 0; i < utf8.size(); i += unitSize(utf8, i))
+        ++n;
+    return n;
+}
 } // namespace remote

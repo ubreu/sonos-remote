@@ -1,6 +1,7 @@
 #include <Gesture.h>
 #include <Sonos.h>
 #include <Text.h>
+#include <Volume.h>
 #include <cassert>
 #include <deque>
 #include <iostream>
@@ -258,6 +259,38 @@ int main() {
         CHECK(g.feed(true, 316, 340, 1500).type == GT::HoldRepeat);
         auto rel = g.feed(false, 316, 340, 1520);
         CHECK(rel.type == GT::Tap && rel.held);
+    }
+    {
+        VolumeStepper v;
+        CHECK(!v.known() && !v.step(1, 0));
+        v.sync(40, true, 0);
+        CHECK(v.known() && v.shown() == 40);
+        CHECK(v.step(1, 1000) && v.step(1, 1050) && v.shown() == 42);
+        CHECK(v.takePending(1050) == 2);
+        CHECK(v.step(1, 1100) && v.takePending(1100) == 0); // too soon
+        // A stale poll while holding does not pull the number back.
+        v.sync(40, true, 1200);
+        CHECK(v.shown() == 43);
+        CHECK(v.takePending(1300) == 1);
+        v.sync(42, true, 1400); // within SETTLE
+        CHECK(v.shown() == 43);
+        v.sync(43, true, 2900);
+        CHECK(v.shown() == 43);
+        v.sync(99, true, 5000);
+        CHECK(v.step(1, 5000) && !v.step(1, 5010) && v.shown() == 100);
+        CHECK(v.takePending(5300) == 1);
+        v.sync(0, true, 9000);
+        CHECK(!v.step(-1, 9000) && v.takePending(9300) == 0);
+        v.sync(0, false, 12000);
+        CHECK(!v.known());
+    }
+    {
+        CHECK(utf8Prefix("Beyonc\xC3\xA9 live", 7) == "Beyonc\xC3\xA9");
+        CHECK(utf8Prefix("\xE6\x97\xA5\xE6\x9C\xAC", 1) == "\xE6\x97\xA5");
+        CHECK(utf8Prefix("abc", 10) == "abc" && utf8Prefix("", 3).empty());
+        CHECK(utf8Prefix("a\xC3", 5) == "a\xC3"); // truncated sequence kept as one unit
+        CHECK(utf8Prefix("\xFF\xFFz", 2) == "\xFF\xFF");
+        CHECK(utf8Length("Beyonc\xC3\xA9") == 7 && utf8Length("\xFF\xFFz") == 3);
     }
     std::cout << "PASS: " << checks << " checks\n";
 }
