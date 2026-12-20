@@ -32,8 +32,8 @@ With [Nix](https://nix.dev/install-nix) (flakes enabled) no separate PlatformIO 
 
 | Command | Runs |
 |---|---|
-| `build` | `pio run -e sticks3` (StickS3 only) |
-| `upload` | `pio run -e sticks3 -t upload` (StickS3 only) |
+| `build` | `pio run` for both devices; `build stopwatch` builds only that one |
+| `upload` | `pio run -e sticks3 -t upload`; `upload stopwatch` flashes the StopWatch |
 | `monitor` | `pio device monitor -b 115200` |
 | `host-tests` | `./tests/run.sh` |
 | `treefmt` | clang-format on the C++ sources, alejandra on the Nix files |
@@ -98,9 +98,10 @@ The runner compiles the same platform-independent sources and vendored TinyXML2 
 
 ## Hardware and protocol references
 
-The configuration uses ESP32-S3 DevKitC as a generic target, 8 MB flash, 8 MB OPI PSRAM and USB CDC. This is not the older StickC or StickC Plus2 target. M5Stack's own sample configurations use this board and memory mode. M5Unified 0.3.1 and M5GFX 0.3.1 are pinned as a matching pair (0.3.x releases must be updated together) instead of silently taking newer releases. M5Unified and M5GFX officially include StickS3 support. No raw pin assumptions are required for the application buttons or display.
+The configuration uses ESP32-S3 DevKitC as a generic target for both devices, with 8 MB OPI PSRAM and USB CDC; flash is 8 MB on the StickS3 and 16 MB on the StopWatch. This is not the older StickC or StickC Plus2 target. M5Stack's own sample configurations use this board and memory mode. M5Unified 0.3.1 and M5GFX 0.3.1 are pinned as a matching pair (0.3.x releases must be updated together) instead of silently taking newer releases. M5Unified and M5GFX officially include StickS3 support. No raw pin assumptions are required for the application buttons or display.
 
 * [M5Stack StickS3 product specification and download mode](https://docs.m5stack.com/en/core/StickS3)
+* [M5Stack StopWatch product specification and download mode](https://docs.m5stack.com/en/core/StopWatch)
 * [M5Stack official M5Unit-HUB PlatformIO configurations](https://github.com/m5stack/M5Unit-HUB/blob/main/platformio.ini) (StickS3 environment)
 * [M5Unified repository and supported boards](https://github.com/m5stack/M5Unified)
 * [M5Unified / M5GFX compatible versions](https://github.com/m5stack/M5Unified/issues/354)

@@ -10,8 +10,19 @@
   treefmt.programs.alejandra.enable = true;
   treefmt.settings.global.excludes = ["lib/TinyXML2/*"];
 
-  scripts.build.text = "pio run -e sticks3";
-  scripts.upload.text = "pio run -e sticks3 -t upload";
+  # `build` builds every device; `build stopwatch` (or several names) only those.
+  scripts.build.text = ''
+    if [ $# -eq 0 ]; then set -- sticks3 stopwatch; fi
+    args=()
+    for device in "$@"; do args+=(-e "$device"); done
+    pio run "''${args[@]}"
+  '';
+  # `upload` flashes one device: `upload stopwatch`; defaults to sticks3.
+  scripts.upload.text = ''
+    device="''${1:-sticks3}"
+    shift || true
+    pio run -e "$device" -t upload "$@"
+  '';
   scripts.monitor.text = "pio device monitor -b 115200";
   scripts.host-tests.text = ''"$(git rev-parse --show-toplevel)/tests/run.sh"'';
 }
