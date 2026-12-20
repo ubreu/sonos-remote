@@ -1,6 +1,15 @@
-# StickS3 Sonos remote
+# M5Stack Sonos remote
 
 Standalone 2.4 GHz Wi-Fi remote for a local Sonos system. C++17, Arduino ESP32, PlatformIO, M5Unified / M5GFX. No server, cloud token or Home Assistant.
+
+## Supported devices
+
+| Device | PlatformIO env | State |
+|---|---|---|
+| M5Stack StickS3 | `sticks3` (default) | Full button UI, described below |
+| M5Stack StopWatch | `stopwatch` | Status screen only; touch UI to follow |
+
+Pass `-e <env>` to `pio run` to pick the device. The commands and the Controls and Power management sections below describe the StickS3.
 
 ## Quick start (macOS / Linux / Windows)
 
@@ -23,8 +32,8 @@ With [Nix](https://nix.dev/install-nix) (flakes enabled) no separate PlatformIO 
 
 | Command | Runs |
 |---|---|
-| `build` | `pio run -e sticks3` |
-| `upload` | `pio run -e sticks3 -t upload` |
+| `build` | `pio run -e sticks3` (StickS3 only) |
+| `upload` | `pio run -e sticks3 -t upload` (StickS3 only) |
 | `monitor` | `pio device monitor -b 115200` |
 | `host-tests` | `./tests/run.sh` |
 | `treefmt` | clang-format on the C++ sources, alejandra on the Nix files |
@@ -53,18 +62,23 @@ platformio.ini                  pinned platform and hardware libraries
 flake.nix, nix/devshell.nix     optional Nix dev shell
 include/local_config.example.h  private configuration template
 src/
-  main.cpp                      hardware startup
-  Config.h                      compile-time config fallback
-  Network.h/.cpp                FreeRTOS task, Wi-Fi, SSDP, HTTP, NVS
-  Ui.h/.cpp                     M5GFX rendering, buttons, inactivity
+  common/
+    main.cpp                    hardware startup
+    Config.h                    compile-time config fallback
+    Network.h/.cpp              FreeRTOS task, Wi-Fi, SSDP, HTTP, NVS
+  devices/
+    sticks3/Ui.h/.cpp           M5GFX rendering, buttons, inactivity
+    stopwatch/Ui.h/.cpp         status screen (touch UI to follow)
 lib/
   RemoteCore/src/               platform-independent SOAP, topology, metadata
   TinyXML2/                     vendored upstream TinyXML2 10.0.0 + license
 tests/
   test_core.cpp                 fake transport and parser unit checks
   run.sh                        host compiler runner
-.github/workflows/ci.yml        host tests plus firmware build
+.github/workflows/ci.yml        host tests plus firmware builds
 ```
+
+Each device folder provides a `Ui` class with `Ui(Network&)`, `begin()` and `update()`. Each PlatformIO env compiles `common/` plus exactly one device folder.
 
 The UI task uses immutable copies of published snapshots under a mutex; the worker owns all speaker, Wi-Fi and NVS operations. Commands use a bounded FreeRTOS FIFO and carry the selected room UUID so stale commands won't be applied to a newly selected room. The UI never performs HTTP. Commands older than ten seconds when dequeued are dropped; queue overflow is reported to the user. No network mutation is automatically retried after error. HTTP has connect/read timeouts, redirects remain disabled, and the SOAP response sink limits bodies to 256 KiB. TinyXML2 handles namespaces via local-name adapter, escaping, nested escaped topology/DIDL metadata, and CDATA; DTDs are rejected.
 
@@ -80,7 +94,7 @@ On any machine with a C++17 compiler (Linux/macOS, Windows via WSL or Git Bash w
 ./tests/run.sh
 ```
 
-The runner compiles the same platform-independent sources and vendored TinyXML2 used by the firmware. No platform packages or Sonos hardware are needed. It checks SOAP envelopes, XML parsing, SSDP, topology, stable selection, destination routing, volume bounds, metadata decoding, HTTP failures and SOAP faults. CI also runs `pio run -e sticks3`.
+The runner compiles the same platform-independent sources and vendored TinyXML2 used by the firmware. No platform packages or Sonos hardware are needed. It checks SOAP envelopes, XML parsing, SSDP, topology, stable selection, destination routing, volume bounds, metadata decoding, HTTP failures and SOAP faults. CI also runs `pio run -e sticks3 -e stopwatch`.
 
 ## Hardware and protocol references
 
