@@ -126,6 +126,39 @@ int selectRoom(const std::vector<Room>& rooms, const std::string& id) {
             return int(i);
     return rooms.empty() ? -1 : 0;
 }
+std::vector<Session> deriveSessions(const std::vector<Room>& rooms) {
+    std::vector<Room> sorted = rooms;
+    std::sort(sorted.begin(), sorted.end(), [](const Room& a, const Room& b) {
+        return a.name == b.name ? a.id < b.id : a.name < b.name;
+    });
+    std::vector<Session> sessions;
+    for (auto& r : sorted) {
+        auto it = std::find_if(sessions.begin(), sessions.end(), [&](const Session& s) {
+            return s.coordinatorId == r.coordinatorId;
+        });
+        if (it == sessions.end()) {
+            sessions.push_back({r.coordinatorId, r.coordinatorIp, r.name, {}, false, {}});
+            it = sessions.end() - 1;
+        }
+        if (r.id == r.coordinatorId)
+            it->name = r.name;
+        it->roomIds.push_back(r.id);
+    }
+    for (auto& s : sessions)
+        if (s.roomIds.size() > 1)
+            s.name += " + " + std::to_string(s.roomIds.size() - 1);
+    std::sort(sessions.begin(), sessions.end(), [](const Session& a, const Session& b) {
+        return a.name == b.name ? a.coordinatorId < b.coordinatorId : a.name < b.name;
+    });
+    return sessions;
+}
+int sessionOf(const std::vector<Session>& sessions, const std::string& roomId) {
+    for (size_t i = 0; i < sessions.size(); i++)
+        if (std::find(sessions[i].roomIds.begin(), sessions[i].roomIds.end(), roomId) !=
+            sessions[i].roomIds.end())
+            return int(i);
+    return -1;
+}
 std::string soapEnvelope(const std::string& service, const std::string& action, const Args& args) {
     std::string s = "<?xml version=\"1.0\" encoding=\"utf-8\"?><s:Envelope "
                     "xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "

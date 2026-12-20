@@ -178,5 +178,22 @@ int main() {
     CHECK(displayText("\xe6\x97\xa5\xf0\x9f\x8e\xb5") == "??");
     CHECK(displayText("a\tb\nc\x01") == "a b c");
     CHECK(displayText("bad\xc3") == "bad?" && displayText("\xff\x80z") == "??z");
+    {
+        std::vector<Room> r = {
+            {"B", "Bedroom", "10.0.0.2", "B", "10.0.0.2"},
+            {"K", "Kitchen", "10.0.0.1", "K", "10.0.0.1"},
+            {"L", "Living room", "10.0.0.3", "K", "10.0.0.1"},
+            {"O", "Office", "10.0.0.4", "HIDDEN", "10.0.0.9"},
+        };
+        auto s = deriveSessions(r);
+        CHECK(s.size() == 3);
+        CHECK(s[0].name == "Bedroom" && s[0].roomIds == std::vector<std::string>{"B"});
+        CHECK(s[1].name == "Kitchen + 1" && s[1].coordinatorIp == "10.0.0.1");
+        CHECK((s[1].roomIds == std::vector<std::string>{"K", "L"}));
+        CHECK(s[2].name == "Office" && s[2].coordinatorId == "HIDDEN");
+        CHECK(sessionOf(s, "L") == 1);
+        CHECK(sessionOf(s, "nope") == -1);
+        CHECK(deriveSessions({}).empty());
+    }
     std::cout << "PASS: " << checks << " checks\n";
 }

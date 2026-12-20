@@ -30,6 +30,17 @@ bool parseTopology(const std::string& xml, std::vector<Room>& rooms);
 std::string soapEnvelope(const std::string& service, const std::string& action, const Args& args);
 std::string soapAction(const std::string& service, const std::string& action);
 int selectRoom(const std::vector<Room>& rooms, const std::string& id);
+// A Sonos group: every room that shares one coordinator.
+struct Session {
+    std::string coordinatorId, coordinatorIp, name;
+    std::vector<std::string> roomIds; // sorted by room name
+    bool playing = false;
+    std::string title;
+};
+// Sorted by name. The name is the coordinator's room name (or the first member's if the
+// coordinator is not a visible room), followed by " + N" for N further members.
+std::vector<Session> deriveSessions(const std::vector<Room>& rooms);
+int sessionOf(const std::vector<Session>& sessions, const std::string& roomId);
 class Sonos {
     Transport& http;
     bool request(const std::string& ip, const std::string& service, const std::string& action,
