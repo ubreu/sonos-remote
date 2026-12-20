@@ -183,6 +183,10 @@ void Network::run() {
     Http http;
     remote::Sonos sonos(http);
     uint32_t lastTopology = 0, lastPoll = 0, lastWifi = millis();
+    // Sessions mode: a second topology refresh after a join or leave, and the slow poll of the
+    // sessions other than the current one.
+    uint32_t regroupAt = 0, lastOther = 0;
+    size_t otherIndex = 0;
     bool topologyDue = true, pollDue = true;
     std::string workingSeed = seed;
     auto refresh = [&](bool forceDiscovery) {
@@ -302,7 +306,65 @@ void Network::run() {
                         break;
                     }
             } else if (c.type == CommandType::Join || c.type == CommandType::Leave) {
-                // Not handled yet.
+                if (!sessionsMode.load())
+                    continue;
+                if (!s.available || s.selected != c.session) {
+                    s.message = "Room changed";
+                    publish(s);
+                    continue;
+                }
+                s.busy = true;
+                s.message = "";
+                publish(s);
+                bool ready = true;
+                if (millis() - lastTopology >= 5000)
+                    ready = refresh(false);
+                const remote::Room* target = nullptr;
+                for (auto& r : s.rooms)
+                    if (r.id == c.room)
+                        target = &r;
+                auto anchor = selectedRoom();
+                std::string failure;
+                if (ready && target && anchor && s.selected == c.session) {
+                    bool sent = false, ok = true;
+                    if (c.type == CommandType::Join) {
+                        if (target->coordinatorId != anchor->coordinatorId) {
+                            sent = true;
+                            ok = sonos.join(*target, *anchor);
+                        }
+                    } else {
+                        std::string next;
+                        if (!remote::planLeave(s.rooms, s.selected, c.room, next))
+                            failure = "Last speaker";
+                        else {
+                            sent = true;
+                            ok = sonos.leave(*target);
+                            // Stay with the rooms that keep playing, not the one that left.
+                            if (ok && next != s.selected) {
+                                s.selected = next;
+                                if (havePrefs)
+                                    prefs.putString("room", next.c_str());
+                            }
+                        }
+                    }
+                    if (!ok) {
+                        failure = sonos.error;
+                        Serial.printf("Sonos command failed: %s\n", sonos.error.c_str());
+                    }
+                    if (sent) {
+                        // Sonos reports the new grouping with a short delay, so look twice.
+                        refresh(false);
+                        regroupAt = millis() + 1500;
+                        if (!regroupAt)
+                            regroupAt = 1;
+                        pollDue = true;
+                    }
+                } else if (ready)
+                    failure = "Room changed";
+                if (!failure.empty())
+                    s.message = failure;
+                s.busy = false;
+                publish(s);
             } else if (s.available && s.selected == c.room) {
                 s.busy = true;
                 s.message = "";
@@ -338,6 +400,11 @@ void Network::run() {
             }
             continue;
         }
+        if (regroupAt && int32_t(millis() - regroupAt) >= 0) {
+            regroupAt = 0;
+            refresh(false);
+            continue;
+        }
         uint32_t topologyInterval = idle.load() ? 120000 : 30000;
         if (!s.available)
             topologyInterval = 15000;
@@ -366,6 +433,26 @@ void Network::run() {
             }
             pollDue = false;
             lastPoll = millis();
+        }
+        // One other session per round, and only when nothing is waiting, so that showing what
+        // plays elsewhere never holds up a command for long.
+        if (sessionsMode.load() && s.available && !idle.load() && s.sessions.size() > 1 &&
+            millis() - lastOther >= 5000 && uxQueueMessagesWaiting(queue) == 0) {
+            lastOther = millis();
+            const int current = remote::sessionOf(s.sessions, s.selected);
+            otherIndex = (otherIndex + 1) % s.sessions.size();
+            if (int(otherIndex) == current)
+                otherIndex = (otherIndex + 1) % s.sessions.size();
+            if (int(otherIndex) != current) {
+                auto& other = s.sessions[otherIndex];
+                auto p = sonos.transport(other.coordinatorIp);
+                const bool playing = p.transportKnown && p.playing;
+                if (playing != other.playing || p.title != other.title) {
+                    other.playing = playing;
+                    other.title = p.title;
+                    publish(s);
+                }
+            }
         }
         delay(50);
     }
