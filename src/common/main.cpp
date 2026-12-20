@@ -19,6 +19,7 @@ void setup() {
         M5.Display.fillScreen(TFT_BLACK);
         M5.Display.setCursor(5, 20);
         M5.Display.print("Network task failed");
+        Serial.println("Network task failed");
         while (true)
             delay(1000);
     }

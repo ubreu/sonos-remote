@@ -122,13 +122,15 @@ bool Network::start() {
     }
     return true;
 }
-bool Network::submit(CommandType t, const std::string& id) {
-    if (!queue || id.size() >= sizeof(Command::room))
+bool Network::submit(CommandType t, const std::string& id, int delta, const std::string& session) {
+    if (!queue || id.size() >= sizeof(Command::room) || session.size() >= sizeof(Command::session))
         return false;
     Command c{};
     c.type = t;
     c.created = millis();
+    c.delta = int8_t(std::max(-100, std::min(100, delta)));
     std::memcpy(c.room, id.c_str(), id.size());
+    std::memcpy(c.session, session.c_str(), session.size());
     return xQueueSend(queue, &c, 0) == pdTRUE;
 }
 void Network::readIfNew(Snapshot& target) {
@@ -213,6 +215,16 @@ void Network::run() {
             return false;
         }
         s.rooms = std::move(rooms);
+        if (sessionsMode.load()) {
+            auto sessions = remote::deriveSessions(s.rooms);
+            for (auto& fresh : sessions)
+                for (auto& old : s.sessions)
+                    if (old.coordinatorId == fresh.coordinatorId) {
+                        fresh.playing = old.playing;
+                        fresh.title = old.title;
+                    }
+            s.sessions = std::move(sessions);
+        }
         int i = remote::selectRoom(s.rooms, s.selected);
         auto selected = s.rooms[i].id;
         if (s.selected != selected) {
@@ -289,6 +301,8 @@ void Network::run() {
                         publish(s);
                         break;
                     }
+            } else if (c.type == CommandType::Join || c.type == CommandType::Leave) {
+                // Not handled yet.
             } else if (s.available && s.selected == c.room) {
                 s.busy = true;
                 s.message = "";
@@ -301,7 +315,17 @@ void Network::run() {
                     ready = refresh(false);
                 auto r = selectedRoom();
                 if (ready && r && s.selected == c.room) {
-                    if (!sonos.execute(*r, translate(c.type))) {
+                    bool ok;
+                    if (c.type == CommandType::VolumeBy) {
+                        int volume = 0;
+                        ok = sessionsMode.load() && sonos.adjustGroupVolume(*r, c.delta, volume);
+                        if (ok) {
+                            s.playback.groupVolumeKnown = true;
+                            s.playback.groupVolume = volume;
+                        }
+                    } else
+                        ok = sonos.execute(*r, translate(c.type));
+                    if (!ok) {
                         s.message = sonos.error;
                         Serial.printf("Sonos command failed: %s\n", sonos.error.c_str());
                     }
@@ -328,6 +352,15 @@ void Network::run() {
                     s.available = false;
                     s.message = "Speaker unavailable";
                     lastTopology = millis();
+                } else if (sessionsMode.load()) {
+                    int volume = 0;
+                    s.playback.groupVolumeKnown = sonos.groupVolume(*r, volume);
+                    s.playback.groupVolume = volume;
+                    int i = remote::sessionOf(s.sessions, s.selected);
+                    if (i >= 0) {
+                        s.sessions[i].playing = s.playback.playing;
+                        s.sessions[i].title = s.playback.title;
+                    }
                 }
                 publish(s);
             }
