@@ -26,6 +26,10 @@ void Ui::render() {
     d.drawString("Sonos Remote", cx, cy - 30);
     d.setFont(&fonts::FreeSans12pt7b);
     d.setTextColor(COLOR_MUTED);
-    d.drawString(remote::displayText(latest.message).c_str(), cx, cy + 20);
+    // The worker clears the message on success, so an empty one means it is up.
+    const std::string status = !latest.message.empty() ? remote::displayText(latest.message)
+                               : latest.available      ? "Connected"
+                                                       : "No room available";
+    d.drawString(status.c_str(), cx, cy + 20);
     d.endWrite();
 }
