@@ -17,6 +17,20 @@ Standalone 2.4 GHz Wi-Fi remote for a local Sonos system. C++17, Arduino ESP32, 
 4. If the board is not detected or cannot auto-enter flashing mode, follow M5Stack's StickS3 download procedure: attach USB, hold the **power** button until the green LED blinks, then release. Retry upload. After flashing use the hardware power button to reset if needed.
 5. Wait for connection and room discovery; the remote selects the first room alphabetically on the initial successful boot. Hold A to access Rooms.
 
+### Alternative: Nix dev shell
+
+With [Nix](https://nix.dev/install-nix) (flakes enabled) no separate PlatformIO installation is needed. `nix develop` opens a shell with PlatformIO, clang-format and these shortcuts; with [direnv](https://direnv.net/), run `direnv allow` once to load it automatically.
+
+| Command | Runs |
+|---|---|
+| `build` | `pio run -e sticks3` |
+| `upload` | `pio run -e sticks3 -t upload` |
+| `monitor` | `pio device monitor -b 115200` |
+| `host-tests` | `./tests/run.sh` |
+| `treefmt` | clang-format on the C++ sources, alejandra on the Nix files |
+
+The shell is defined in `nix/devshell.nix` using [nix-shell-parts](https://github.com/ergon/nix-shell-parts).
+
 ## Controls
 
 There are two programmable application buttons. A is the front application button, B the side application button; verify orientation on your unit. A hold is at least 600 ms. Actions occur on release.
@@ -36,6 +50,7 @@ The remote shows selected room, playing/paused/unknown state, available track/ar
 
 ```text
 platformio.ini                  pinned platform and hardware libraries
+flake.nix, nix/devshell.nix     optional Nix dev shell
 include/local_config.example.h  private configuration template
 src/
   main.cpp                      hardware startup

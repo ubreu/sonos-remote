@@ -4,3 +4,5 @@ include/local_config.h
 build/
 .DS_Store
 .claude/settings.local.json
+.direnv/
+result
