@@ -69,7 +69,7 @@ The runner compiles the same platform-independent sources and vendored TinyXML2 
 
 ## Hardware and protocol references
 
-The configuration uses ESP32-S3 DevKitC as a generic target, 8 MB flash, 8 MB OPI PSRAM and USB CDC. This is not the older StickC or StickC Plus2 target. M5Stack's own sample configurations use this board and memory mode. M5Unified 0.2.22 and M5GFX 0.2.29 are a documented compatible pair, pinned instead of silently taking newer releases. M5Unified and M5GFX officially include StickS3 support. No raw pin assumptions are required for the application buttons or display.
+The configuration uses ESP32-S3 DevKitC as a generic target, 8 MB flash, 8 MB OPI PSRAM and USB CDC. This is not the older StickC or StickC Plus2 target. M5Stack's own sample configurations use this board and memory mode. M5Unified 0.3.1 and M5GFX 0.3.1 are pinned as a matching pair (0.3.x releases must be updated together) instead of silently taking newer releases. M5Unified and M5GFX officially include StickS3 support. No raw pin assumptions are required for the application buttons or display.
 
 * [M5Stack StickS3 product specification and download mode](https://docs.m5stack.com/en/core/StickS3)
 * [M5Stack official M5Unit-HUB PlatformIO configurations](https://github.com/m5stack/M5Unit-HUB/blob/main/platformio.ini) (StickS3 environment)
