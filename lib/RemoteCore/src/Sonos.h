@@ -44,6 +44,11 @@ struct Session {
 // coordinator is not a visible room), followed by " + N" for N further members.
 std::vector<Session> deriveSessions(const std::vector<Room>& rooms);
 int sessionOf(const std::vector<Session>& sessions, const std::string& roomId);
+// Whether `leaving` may leave the session of `selected`: false if it is not in that session or
+// is its only room. newSelected is `selected`, or, when `selected` itself leaves, the first
+// other member by room name, so control stays with the rooms that keep playing.
+bool planLeave(const std::vector<Room>& rooms, const std::string& selected,
+               const std::string& leaving, std::string& newSelected);
 class Sonos {
     Transport& http;
     bool request(const std::string& ip, const std::string& service, const std::string& action,
@@ -58,5 +63,8 @@ class Sonos {
     // Session (group) volume, addressed to the room's coordinator.
     bool groupVolume(const Room& room, int& volume);
     bool adjustGroupVolume(const Room& room, int delta, int& volume);
+    bool join(const Room& room, const Room& anchor);      // room joins anchor's session
+    bool leave(const Room& room);                         // room becomes a session of its own
+    Playback transport(const std::string& coordinatorIp); // transport state and title only
 };
 } // namespace remote

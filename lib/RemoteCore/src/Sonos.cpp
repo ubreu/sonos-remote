@@ -160,6 +160,21 @@ int sessionOf(const std::vector<Session>& sessions, const std::string& roomId) {
             return int(i);
     return -1;
 }
+bool planLeave(const std::vector<Room>& rooms, const std::string& selected,
+               const std::string& leaving, std::string& newSelected) {
+    const auto sessions = deriveSessions(rooms);
+    const int i = sessionOf(sessions, selected);
+    if (i < 0 || i != sessionOf(sessions, leaving) || sessions[i].roomIds.size() < 2)
+        return false;
+    newSelected = selected;
+    if (selected == leaving)
+        for (auto& id : sessions[i].roomIds)
+            if (id != leaving) {
+                newSelected = id;
+                break;
+            }
+    return true;
+}
 std::string soapEnvelope(const std::string& service, const std::string& action, const Args& args) {
     std::string s = "<?xml version=\"1.0\" encoding=\"utf-8\"?><s:Envelope "
                     "xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
@@ -294,5 +309,34 @@ bool Sonos::adjustGroupVolume(const Room& room, int delta, int& volume) {
         return false;
     }
     return true;
+}
+bool Sonos::join(const Room& room, const Room& anchor) {
+    error.clear();
+    Xml x;
+    Args args = instance;
+    args.emplace_back("CurrentURI", "x-rincon:" + anchor.coordinatorId);
+    args.emplace_back("CurrentURIMetaData", "");
+    return request(room.ip, av, "SetAVTransportURI", args, x);
+}
+bool Sonos::leave(const Room& room) {
+    error.clear();
+    Xml x;
+    return request(room.ip, av, "BecomeCoordinatorOfStandaloneGroup", instance, x);
+}
+Playback Sonos::transport(const std::string& coordinatorIp) {
+    Playback p;
+    Xml x;
+    if (request(coordinatorIp, av, "GetTransportInfo", instance, x)) {
+        auto state = text(x, "CurrentTransportState");
+        p.transportKnown = !state.empty();
+        p.playing = state == "PLAYING";
+        p.transitioning = state == "TRANSITIONING";
+    }
+    if (request(coordinatorIp, av, "GetPositionInfo", instance, x)) {
+        Xml meta;
+        if (parseXml(text(x, "TrackMetaData"), meta))
+            p.title = text(meta, "title");
+    }
+    return p;
 }
 } // namespace remote

@@ -292,5 +292,43 @@ int main() {
         CHECK(utf8Prefix("\xFF\xFFz", 2) == "\xFF\xFF");
         CHECK(utf8Length("Beyonc\xC3\xA9") == 7 && utf8Length("\xFF\xFFz") == 3);
     }
+    {
+        std::vector<Room> r = {
+            {"B", "Bedroom", "10.0.0.2", "B", "10.0.0.2"},
+            {"K", "Kitchen", "10.0.0.1", "K", "10.0.0.1"},
+            {"L", "Living room", "10.0.0.3", "K", "10.0.0.1"},
+        };
+        std::string next;
+        CHECK(planLeave(r, "K", "L", next) && next == "K");
+        CHECK(planLeave(r, "K", "K", next) && next == "L"); // selected coordinator leaves
+        CHECK(planLeave(r, "L", "L", next) && next == "K");
+        CHECK(!planLeave(r, "B", "B", next)); // last speaker
+        CHECK(!planLeave(r, "K", "B", next)); // not in the session
+        CHECK(!planLeave(r, "nope", "K", next));
+        Fake f;
+        Sonos so(f);
+        f.add("SetAVTransportURI");
+        CHECK(so.join(r[0], r[2]));
+        CHECK(f.calls[0].ip == "10.0.0.2");
+        CHECK(f.calls[0].body.find("<CurrentURI>x-rincon:K</CurrentURI>") != std::string::npos);
+        CHECK(f.calls[0].body.find("<CurrentURIMetaData></CurrentURIMetaData>") !=
+              std::string::npos);
+        f.clear();
+        f.add("BecomeCoordinatorOfStandaloneGroup");
+        CHECK(so.leave(r[2]) && f.calls[0].ip == "10.0.0.3");
+        f.clear();
+        f.responses.push_back({500, ""});
+        CHECK(!so.join(r[0], r[2]) && !so.error.empty());
+        f.clear();
+        f.add("GetTransportInfo", "<CurrentTransportState>PLAYING</CurrentTransportState>");
+        f.add("GetPositionInfo",
+              "<TrackMetaData>" +
+                  escapeXml("<DIDL-Lite><item><dc:title>Jazz FM</dc:title></item></DIDL-Lite>") +
+                  "</TrackMetaData>");
+        auto p = so.transport("10.0.0.2");
+        CHECK(p.playing && p.transportKnown && p.title == "Jazz FM" && f.calls.size() == 2);
+        CHECK(f.calls[0].ip == "10.0.0.2" && f.calls[1].ip == "10.0.0.2");
+        f.clear();
+    }
     std::cout << "PASS: " << checks << " checks\n";
 }
