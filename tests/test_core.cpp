@@ -1,0 +1,169 @@
+#include <Sonos.h>
+#include <cassert>
+#include <deque>
+#include <iostream>
+using namespace remote;
+
+static const std::string members = R"(<ZoneGroupState><ZoneGroups>
+<ZoneGroup Coordinator="RINCON_A" ID="A">
+<ZoneGroupMember UUID="RINCON_B" ZoneName="Kitchen &amp; Dining" Location="http://192.168.1.11:1400/xml/device_description.xml"/>
+<ZoneGroupMember UUID="RINCON_A" ZoneName="Living Room" Location="http://192.168.1.10:1400/xml/device_description.xml"><Satellite UUID="RINCON_C"/></ZoneGroupMember>
+<ZoneGroupMember UUID="RINCON_D" ZoneName="Hidden" Invisible="1" Location="http://192.168.1.12:1400/xml/device_description.xml"/>
+</ZoneGroup><ZoneGroup Coordinator="Missing"><ZoneGroupMember UUID="RINCON_X" ZoneName="Other" Location="http://192.168.1.13:1400/xml/device_description.xml"/></ZoneGroup>
+</ZoneGroups></ZoneGroupState>)";
+std::string reply(const std::string& action, const std::string& content = "") {
+    return "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><u:" +
+           action + "Response xmlns:u=\"urn:test\">" + content + "</u:" + action +
+           "Response></s:Body></s:Envelope>";
+}
+struct Request {
+    std::string ip, path, action, body;
+};
+struct Fake : Transport {
+    std::vector<Request> calls;
+    std::deque<Response> responses;
+    Response post(const std::string& ip, const std::string& path, const std::string& action,
+                  const std::string& body) override {
+        calls.push_back({ip, path, action, body});
+        assert(!responses.empty());
+        auto r = responses.front();
+        responses.pop_front();
+        return r;
+    }
+    void add(const std::string& action, const std::string& data = "") {
+        responses.push_back({200, reply(action, data)});
+    }
+    void clear() {
+        assert(responses.empty());
+        calls.clear();
+    }
+};
+#define CHECK(expr)                                                                                \
+    do {                                                                                           \
+        if (!(expr)) {                                                                             \
+            std::cerr << "FAIL " << __LINE__ << ": " << #expr << "\n";                             \
+            return 1;                                                                              \
+        }                                                                                          \
+        ++checks;                                                                                  \
+    } while (0)
+int main() {
+    int checks = 0;
+    Xml x;
+    CHECK(parseXml(
+        "<?xml version=\"1.0\"?><a xmlns:d=\"urn:t\"><d:b x=\"a&amp;b\">foo &#xE9;</d:b></a>", x));
+    CHECK(x.child("b")->attr("x") == "a&b");
+    CHECK(x.child("b")->text == "foo é");
+    CHECK(!parseXml("<a><b></a>", x));
+    CHECK(!parseXml("<!DOCTYPE a SYSTEM 'file:///etc/passwd'><a/>", x));
+    CHECK(!parseXml(std::string(256 * 1024 + 1, 'x'), x));
+    CHECK(!parseXml("<a/><b/>", x));
+    CHECK(validIp("192.168.1.10"));
+    CHECK(!validIp("256.1.2.3"));
+    CHECK(!validIp("foo.example"));
+    CHECK(!validIp("1.2.3.4:1400"));
+    CHECK(discoveryIp("HTTP/1.1 200 OK\r\nLoCaTiOn: "
+                      "http://192.168.1.10:1400/xml/device_description.xml\r\n\r\n") ==
+          "192.168.1.10");
+    CHECK(
+        discoveryIp("HTTP/1.1 404 Not Found\r\nLOCATION: http://192.168.1.10:1400/a\r\n").empty());
+    CHECK(discoveryIp("HTTP/1.1 200 OK\r\nLOCATION: http://example.com:1400/a\r\n").empty());
+    CHECK(discoveryIp("HTTP/1.1 200 OK\r\nLOCATION: http://192.168.1.10:14000/a\r\n").empty());
+    CHECK(parseXml(soapEnvelope("AVTransport", "Play", {{"Speed", "1&<\""}}), x));
+    CHECK(x.descendant("Speed")->text == "1&<\"");
+    CHECK(soapAction("AVTransport", "Play") ==
+          "\"urn:schemas-upnp-org:service:AVTransport:1#Play\"");
+    std::vector<Room> rooms;
+    CHECK(parseTopology(members, rooms));
+    CHECK(rooms.size() == 2);
+    CHECK(rooms[0].name == "Kitchen & Dining");
+    CHECK(rooms[0].ip == "192.168.1.11");
+    CHECK(rooms[0].coordinatorIp == "192.168.1.10");
+    CHECK(selectRoom(rooms, "RINCON_A") == 1);
+    CHECK(selectRoom(rooms, "absent") == 0);
+    CHECK(selectRoom({}, "absent") == -1);
+    CHECK(!parseTopology("<ZoneGroups/>", rooms));
+    CHECK(rooms.size() == 2);
+    Fake fake;
+    Sonos client(fake);
+    fake.add("GetZoneGroupState", "<ZoneGroupState>" + escapeXml(members) + "</ZoneGroupState>");
+    CHECK(client.topology("192.168.1.10", rooms));
+    CHECK(fake.calls[0].path == "/ZoneGroupTopology/Control");
+    fake.clear();
+    const Room room = rooms[0];
+    fake.add("GetTransportInfo", "<CurrentTransportState>PLAYING</CurrentTransportState>");
+    fake.add("Pause");
+    CHECK(client.execute(room, Action::Toggle));
+    CHECK(fake.calls.size() == 2);
+    CHECK(fake.calls[1].ip == room.coordinatorIp);
+    CHECK(fake.calls[1].action == soapAction("AVTransport", "Pause"));
+    fake.clear();
+    fake.add("GetTransportInfo", "<CurrentTransportState>PAUSED_PLAYBACK</CurrentTransportState>");
+    fake.add("Play");
+    CHECK(client.execute(room, Action::Toggle));
+    CHECK(fake.calls[1].body.find("<Speed>1</Speed>") != std::string::npos);
+    fake.clear();
+    fake.add("GetTransportInfo", "<CurrentTransportState>TRANSITIONING</CurrentTransportState>");
+    CHECK(!client.execute(room, Action::Toggle));
+    CHECK(fake.calls.size() == 1);
+    fake.clear();
+    fake.add("Next");
+    CHECK(client.execute(room, Action::Next));
+    CHECK(fake.calls[0].ip == room.coordinatorIp);
+    fake.clear();
+    fake.add("Previous");
+    CHECK(client.execute(room, Action::Previous));
+    fake.clear();
+    fake.add("GetVolume", "<CurrentVolume>99</CurrentVolume>");
+    fake.add("SetVolume");
+    CHECK(client.execute(room, Action::VolumeUp));
+    CHECK(fake.calls[1].ip == room.ip);
+    CHECK(fake.calls[1].body.find("<DesiredVolume>100</DesiredVolume>") != std::string::npos);
+    fake.clear();
+    fake.add("GetVolume", "<CurrentVolume>1</CurrentVolume>");
+    fake.add("SetVolume");
+    CHECK(client.execute(room, Action::VolumeDown));
+    CHECK(fake.calls[1].body.find("<DesiredVolume>0</DesiredVolume>") != std::string::npos);
+    fake.clear();
+    fake.add("GetVolume", "<CurrentVolume>100</CurrentVolume>");
+    CHECK(client.execute(room, Action::VolumeUp));
+    CHECK(fake.calls.size() == 1);
+    fake.clear();
+    fake.add("GetVolume", "<CurrentVolume>oops</CurrentVolume>");
+    CHECK(!client.execute(room, Action::VolumeDown));
+    CHECK(fake.calls.size() == 1);
+    fake.clear();
+    fake.responses.push_back(
+        {500, "<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>701</errorCode></"
+              "UPnPError></detail></s:Fault></s:Body></s:Envelope>"});
+    CHECK(!client.execute(room, Action::Next));
+    CHECK(client.error == "Next: 701");
+    CHECK(fake.calls.size() == 1);
+    fake.clear();
+    fake.responses.push_back({-1, {}});
+    CHECK(!client.execute(room, Action::Next));
+    fake.clear();
+    fake.responses.push_back({200, "<html/>"});
+    CHECK(!client.execute(room, Action::Next));
+    fake.clear();
+    fake.add("GetTransportInfo", "<CurrentTransportState>PLAYING</CurrentTransportState>");
+    fake.add("GetVolume", "<CurrentVolume>34</CurrentVolume>");
+    fake.add("GetPositionInfo",
+             "<TrackMetaData>" +
+                 escapeXml("<DIDL-Lite><item><dc:title>Rock &amp; "
+                           "Roll</dc:title><dc:creator>Artist</dc:creator><upnp:album>Album</"
+                           "upnp:album></item></DIDL-Lite>") +
+                 "</TrackMetaData>");
+    auto p = client.poll(room);
+    CHECK(p.playing && p.transportKnown && p.volumeKnown && p.volume == 34);
+    CHECK(p.title == "Rock & Roll");
+    CHECK(p.artist == "Artist");
+    CHECK(p.album == "Album");
+    fake.clear();
+    fake.responses.push_back({-1, {}});
+    fake.add("GetVolume", "<CurrentVolume>20</CurrentVolume>");
+    fake.add("GetPositionInfo", "<TrackMetaData>NOT_IMPLEMENTED</TrackMetaData>");
+    p = client.poll(room);
+    CHECK(!p.transportKnown && p.volumeKnown && p.volume == 20 && p.title.empty());
+    fake.clear();
+    std::cout << "PASS: " << checks << " checks\n";
+}
