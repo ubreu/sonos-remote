@@ -1,3 +1,4 @@
+#include <Gesture.h>
 #include <Sonos.h>
 #include <Text.h>
 #include <cassert>
@@ -217,6 +218,46 @@ int main() {
         f.responses.push_back({500, ""});
         CHECK(!so.adjustGroupVolume(member, 1, v) && !so.error.empty());
         f.clear();
+    }
+    {
+        using GT = GestureType;
+        GestureRecognizer g;
+        CHECK(g.feed(true, 200, 300, 0).type == GT::Press);
+        CHECK(g.feed(true, 205, 302, 20).type == GT::None);
+        auto tap = g.feed(false, 205, 302, 40);
+        CHECK(tap.type == GT::Tap && tap.x == 200 && tap.y == 300 && !tap.held);
+        CHECK(g.feed(false, 0, 0, 60).type == GT::None);
+        // A swipe that starts on a control never taps.
+        g.feed(true, 233, 300, 100);
+        CHECK(g.feed(true, 180, 305, 120).type == GT::None);
+        CHECK(g.feed(true, 120, 310, 140).type == GT::None);
+        CHECK(g.feed(false, 120, 310, 160).type == GT::SwipeLeft);
+        g.feed(true, 100, 300, 200);
+        g.feed(true, 220, 300, 220);
+        CHECK(g.feed(false, 220, 300, 240).type == GT::SwipeRight);
+        // Drifting off a button, even back again, is not a tap.
+        g.feed(true, 233, 300, 300);
+        g.feed(true, 270, 300, 320);
+        g.feed(true, 235, 300, 340);
+        CHECK(g.feed(false, 235, 300, 360).type == GT::Cancel);
+        // A diagonal drag is not a swipe.
+        g.feed(true, 100, 100, 400);
+        g.feed(true, 200, 180, 420);
+        CHECK(g.feed(false, 200, 180, 440).type == GT::Cancel);
+        // A vertical drag scrolls and never swipes or taps.
+        g.feed(true, 233, 200, 500);
+        auto d = g.feed(true, 235, 240, 520);
+        CHECK(d.type == GT::DragY && d.dy == 40);
+        CHECK(g.feed(true, 235, 250, 540).dy == 10);
+        CHECK(g.feed(false, 235, 250, 560).type == GT::Cancel);
+        // Hold-to-repeat.
+        g.feed(true, 316, 340, 1000);
+        CHECK(g.feed(true, 316, 340, 1399).type == GT::None);
+        CHECK(g.feed(true, 316, 340, 1400).type == GT::HoldRepeat);
+        CHECK(g.feed(true, 316, 340, 1450).type == GT::None);
+        CHECK(g.feed(true, 316, 340, 1500).type == GT::HoldRepeat);
+        auto rel = g.feed(false, 316, 340, 1520);
+        CHECK(rel.type == GT::Tap && rel.held);
     }
     std::cout << "PASS: " << checks << " checks\n";
 }
