@@ -1,10 +1,15 @@
 #include "Ui.h"
 #include "Layout.h"
+#include <algorithm>
 using namespace layout;
 using remote::GestureType;
 namespace {
-constexpr uint32_t DIM = 10000, OFF = 30000;
+constexpr uint32_t DIM = 10000, OFF = 30000, PENDING_MAX = 5000;
+bool inCurrentSession(const Snapshot& s, const std::string& roomId) {
+    const int current = remote::sessionOf(s.sessions, s.selected);
+    return current >= 0 && remote::sessionOf(s.sessions, roomId) == current;
 }
+} // namespace
 void Ui::begin() {
     network.setSessions(true);
     drawInit();
@@ -48,6 +53,55 @@ void Ui::tap(const remote::Gesture& g) {
             send(CommandType::Previous, s.selected);
         else if (inCircle(g.x, g.y, NEXT_X, TRANSPORT_Y, HIT_R))
             send(CommandType::Next, s.selected);
+    }
+}
+void Ui::tapSpeaker(const remote::Gesture& g, uint32_t now) {
+    const auto& s = latest;
+    if (!view.pendingRoom.empty() || !s.available)
+        return;
+    if (g.y < ROW_Y0 - 6 || g.y > ROW_Y0 + ROWS_VISIBLE * ROW_PITCH - 4)
+        return;
+    for (size_t i = 0; i < s.rooms.size(); i++) {
+        const int y = ROW_Y0 + int(i) * ROW_PITCH - view.scroll;
+        const int half = std::min(chordHalfWidth(y), chordHalfWidth(y + ROW_H));
+        if (g.y < y || g.y >= y + ROW_H || g.x < CX - half || g.x > CX + half)
+            continue;
+        const auto& room = s.rooms[i];
+        const bool member = inCurrentSession(s, room.id);
+        const int current = remote::sessionOf(s.sessions, s.selected);
+        if (member && s.sessions[current].roomIds.size() < 2) {
+            show("Last speaker stays", 2000);
+            return;
+        }
+        if (network.submit(member ? CommandType::Leave : CommandType::Join, room.id, 0,
+                           s.selected)) {
+            view.pendingRoom = room.id;
+            pendingSince = now;
+            pendingWasMember = member;
+            dirty = true;
+        } else
+            show("Queue full", 2000);
+        return;
+    }
+}
+// Keeps the Speakers screen valid when the room list changes underneath it.
+void Ui::settleSpeakers(uint32_t now) {
+    const auto& s = latest;
+    const int scroll =
+        remote::clampScroll(view.scroll, int(s.rooms.size()), ROWS_VISIBLE, ROW_PITCH);
+    if (scroll != view.scroll) {
+        view.scroll = scroll;
+        dirty = true;
+    }
+    if (view.pendingRoom.empty())
+        return;
+    bool present = false;
+    for (auto& r : s.rooms)
+        present = present || r.id == view.pendingRoom;
+    if (!present || !s.message.empty() || now - pendingSince >= PENDING_MAX ||
+        inCurrentSession(s, view.pendingRoom) != pendingWasMember) {
+        view.pendingRoom.clear();
+        dirty = true;
     }
 }
 void Ui::stepVolume(const remote::Gesture& g, uint32_t now) {
@@ -102,6 +156,11 @@ void Ui::update() {
             stepVolume(g, now);
             break;
         case GestureType::DragY:
+            if (view.screen == Screen::Speakers && !view.pickerOpen) {
+                view.scroll = remote::clampScroll(view.scroll - g.dy, int(s.rooms.size()),
+                                                  ROWS_VISIBLE, ROW_PITCH);
+                dirty = true;
+            }
             break;
         default: // the touch ended
             view.pressed = false;
@@ -114,11 +173,15 @@ void Ui::update() {
                 // A hold already stepped the volume; its release must not add one more.
                 if (!g.held)
                     stepVolume(g, now);
-                tap(g);
+                if (view.screen == Screen::Speakers)
+                    tapSpeaker(g, now);
+                else
+                    tap(g);
             }
         }
     }
 
+    settleSpeakers(now);
     stepper.sync(s.playback.groupVolume, s.playback.groupVolumeKnown && s.available, now);
     if (const int delta = stepper.takePending(now))
         send(CommandType::VolumeBy, s.selected, delta);

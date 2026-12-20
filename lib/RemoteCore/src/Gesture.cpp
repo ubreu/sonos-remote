@@ -53,4 +53,8 @@ Gesture GestureRecognizer::feed(bool down, int x, int y, uint32_t nowMs) {
     mode = Mode::Idle;
     return g;
 }
+int clampScroll(int offsetPx, int rowCount, int rowsVisible, int rowPitch) {
+    const int max = rowCount > rowsVisible ? (rowCount - rowsVisible) * rowPitch : 0;
+    return offsetPx < 0 ? 0 : offsetPx > max ? max : offsetPx;
+}
 } // namespace remote

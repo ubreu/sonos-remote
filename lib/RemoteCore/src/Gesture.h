@@ -25,4 +25,6 @@ class GestureRecognizer {
     // x and y are ignored when down is false; the last touched point is used for the release.
     Gesture feed(bool down, int x, int y, uint32_t nowMs);
 };
+// Keeps a list's scroll offset (pixels) within 0 .. the last position that still fills the view.
+int clampScroll(int offsetPx, int rowCount, int rowsVisible, int rowPitch);
 } // namespace remote

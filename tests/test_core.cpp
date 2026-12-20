@@ -330,5 +330,10 @@ int main() {
         CHECK(f.calls[0].ip == "10.0.0.2" && f.calls[1].ip == "10.0.0.2");
         f.clear();
     }
+    CHECK(clampScroll(-30, 6, 4, 70) == 0);
+    CHECK(clampScroll(90, 6, 4, 70) == 90);
+    CHECK(clampScroll(500, 6, 4, 70) == 140);
+    CHECK(clampScroll(50, 3, 4, 70) == 0);
+    CHECK(clampScroll(50, 0, 4, 70) == 0);
     std::cout << "PASS: " << checks << " checks\n";
 }

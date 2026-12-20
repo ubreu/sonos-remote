@@ -15,6 +15,9 @@ class Ui {
     // A touch or button press that began while the screen was off only wakes it.
     bool swallowTouch = false, swallowButtons = false;
     uint32_t lastInput = 0, lastRevision = UINT32_MAX, noticeUntil = 0;
+    // The room whose join or leave is in flight, and whether it was in the session before.
+    uint32_t pendingSince = 0;
+    bool pendingWasMember = false;
     int brightness = -1;
     void show(const std::string& text, uint32_t ms);
     void send(CommandType type, const std::string& room, int delta = 0,
@@ -22,6 +25,8 @@ class Ui {
     void go(int direction, bool wrap);
     void tap(const remote::Gesture& g);
     void stepVolume(const remote::Gesture& g, uint32_t now);
+    void tapSpeaker(const remote::Gesture& g, uint32_t now);
+    void settleSpeakers(uint32_t now);
     void render();
 
   public:
