@@ -10,6 +10,9 @@ struct Room {
 struct Playback {
     bool transportKnown = false, volumeKnown = false, playing = false, transitioning = false;
     int volume = 0;
+    // Volume of the whole session; not filled by Sonos::poll.
+    bool groupVolumeKnown = false;
+    int groupVolume = 0;
     std::string title, artist, album;
 };
 enum class Action { Toggle, Next, Previous, VolumeUp, VolumeDown };
@@ -52,5 +55,8 @@ class Sonos {
     bool topology(const std::string& ip, std::vector<Room>& rooms);
     Playback poll(const Room& room);
     bool execute(const Room& room, Action action);
+    // Session (group) volume, addressed to the room's coordinator.
+    bool groupVolume(const Room& room, int& volume);
+    bool adjustGroupVolume(const Room& room, int delta, int& volume);
 };
 } // namespace remote

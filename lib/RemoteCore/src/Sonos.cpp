@@ -36,6 +36,7 @@ bool number(const std::string& s, int& n) {
 }
 const char* av = "AVTransport";
 const char* rc = "RenderingControl";
+const char* grc = "GroupRenderingControl";
 const Args instance = {{"InstanceID", "0"}};
 const Args master = {{"InstanceID", "0"}, {"Channel", "Master"}};
 } // namespace
@@ -264,5 +265,34 @@ bool Sonos::execute(const Room& room, Action action) {
     }
     error = "Playback state unavailable";
     return false;
+}
+bool Sonos::groupVolume(const Room& room, int& volume) {
+    error.clear();
+    Xml x;
+    if (!request(room.coordinatorIp, grc, "GetGroupVolume", instance, x))
+        return false;
+    if (!number(text(x, "CurrentVolume"), volume)) {
+        error = "Invalid group volume";
+        return false;
+    }
+    return true;
+}
+bool Sonos::adjustGroupVolume(const Room& room, int delta, int& volume) {
+    if (delta == 0)
+        return groupVolume(room, volume);
+    error.clear();
+    Xml x;
+    // The snapshot fixes the ratio between the speakers that the relative change preserves.
+    if (!request(room.coordinatorIp, grc, "SnapshotGroupVolume", instance, x))
+        return false;
+    Args args = instance;
+    args.emplace_back("Adjustment", std::to_string(delta));
+    if (!request(room.coordinatorIp, grc, "SetRelativeGroupVolume", args, x))
+        return false;
+    if (!number(text(x, "NewVolume"), volume)) {
+        error = "Invalid group volume";
+        return false;
+    }
+    return true;
 }
 } // namespace remote

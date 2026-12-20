@@ -195,5 +195,28 @@ int main() {
         CHECK(sessionOf(s, "nope") == -1);
         CHECK(deriveSessions({}).empty());
     }
+    {
+        Fake f;
+        Sonos so(f);
+        Room member{"L", "Living room", "10.0.0.3", "K", "10.0.0.1"};
+        int v = -1;
+        f.add("GetGroupVolume", "<CurrentVolume>40</CurrentVolume>");
+        CHECK(so.groupVolume(member, v) && v == 40);
+        CHECK(f.calls[0].ip == "10.0.0.1");
+        CHECK(f.calls[0].path == "/MediaRenderer/GroupRenderingControl/Control");
+        f.clear();
+        f.add("SnapshotGroupVolume");
+        f.add("SetRelativeGroupVolume", "<NewVolume>37</NewVolume>");
+        CHECK(so.adjustGroupVolume(member, -3, v) && v == 37);
+        CHECK(f.calls.size() == 2 && f.calls[1].ip == "10.0.0.1");
+        CHECK(f.calls[1].body.find("<Adjustment>-3</Adjustment>") != std::string::npos);
+        f.clear();
+        f.add("GetGroupVolume", "<CurrentVolume>abc</CurrentVolume>");
+        CHECK(!so.groupVolume(member, v));
+        f.clear();
+        f.responses.push_back({500, ""});
+        CHECK(!so.adjustGroupVolume(member, 1, v) && !so.error.empty());
+        f.clear();
+    }
     std::cout << "PASS: " << checks << " checks\n";
 }
