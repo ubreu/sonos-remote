@@ -11,6 +11,7 @@ Gesture GestureRecognizer::feed(bool down, int x, int y, uint32_t nowMs) {
         startX = lastX = x;
         startY = lastY = y;
         nextRepeat = nowMs + HOLD_DELAY;
+        downAt = nowMs;
         held = false;
         g.type = GestureType::Press;
         g.x = x;
@@ -30,7 +31,8 @@ Gesture GestureRecognizer::feed(bool down, int x, int y, uint32_t nowMs) {
                     g.dy = dy;
                 }
             } else if (int32_t(nowMs - nextRepeat) >= 0) {
-                nextRepeat = nowMs + REPEAT_INTERVAL;
+                g.repeats = 1 + int((nowMs - nextRepeat) / REPEAT_INTERVAL);
+                nextRepeat += uint32_t(g.repeats) * REPEAT_INTERVAL;
                 held = true;
                 g.type = GestureType::HoldRepeat;
             }
@@ -52,6 +54,9 @@ Gesture GestureRecognizer::feed(bool down, int x, int y, uint32_t nowMs) {
         g.type = GestureType::Cancel;
     mode = Mode::Idle;
     return g;
+}
+bool GestureRecognizer::deferRender(uint32_t nowMs) const {
+    return mode == Mode::DragX || (mode == Mode::Still && nowMs - downAt < SETTLE);
 }
 int clampScroll(int offsetPx, int rowCount, int rowsVisible, int rowPitch) {
     const int max = rowCount > rowsVisible ? (rowCount - rowsVisible) * rowPitch : 0;

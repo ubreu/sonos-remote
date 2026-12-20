@@ -4,7 +4,7 @@
 using namespace layout;
 using remote::GestureType;
 namespace {
-constexpr uint32_t DIM = 10000, OFF = 30000, PENDING_MAX = 5000;
+constexpr uint32_t DIM = 10000, OFF = 30000;
 bool inCurrentSession(const Snapshot& s, const std::string& roomId) {
     const int current = remote::sessionOf(s.sessions, s.selected);
     return current >= 0 && remote::sessionOf(s.sessions, roomId) == current;
@@ -83,7 +83,7 @@ void Ui::tap(const remote::Gesture& g) {
 }
 void Ui::tapSpeaker(const remote::Gesture& g, uint32_t now) {
     const auto& s = latest;
-    if (!view.pendingRoom.empty() || !s.available)
+    if (pending.active() || !s.available)
         return;
     if (g.y < ROW_Y0 - 6 || g.y > ROW_Y0 + ROWS_VISIBLE * ROW_PITCH - 4)
         return;
@@ -101,9 +101,8 @@ void Ui::tapSpeaker(const remote::Gesture& g, uint32_t now) {
         }
         if (network.submit(member ? CommandType::Leave : CommandType::Join, room.id, 0,
                            s.selected)) {
+            pending.begin(room.id, member, s.message, now);
             view.pendingRoom = room.id;
-            pendingSince = now;
-            pendingWasMember = member;
             dirty = true;
         } else
             show("Queue full", 2000);
@@ -119,16 +118,23 @@ void Ui::settleSpeakers(uint32_t now) {
         view.scroll = scroll;
         dirty = true;
     }
-    if (view.pendingRoom.empty())
+    if (!pending.active())
         return;
     bool present = false;
     for (auto& r : s.rooms)
-        present = present || r.id == view.pendingRoom;
-    if (!present || !s.message.empty() || now - pendingSince >= PENDING_MAX ||
-        inCurrentSession(s, view.pendingRoom) != pendingWasMember) {
-        view.pendingRoom.clear();
-        dirty = true;
-    }
+        present = present || r.id == pending.room();
+    using Outcome = remote::PendingChange::Outcome;
+    const auto outcome =
+        pending.check(present, inCurrentSession(s, pending.room()), s.message, now);
+    if (outcome == Outcome::Waiting)
+        return;
+    // The Speakers screen has no status line, so a change that did not happen says so here.
+    if (outcome == Outcome::Failed)
+        show(s.message, 2500);
+    else if (outcome == Outcome::TimedOut)
+        show("No change", 2000);
+    view.pendingRoom.clear();
+    dirty = true;
 }
 void Ui::stepVolume(const remote::Gesture& g, uint32_t now) {
     if (view.screen != Screen::Volume)
@@ -188,7 +194,8 @@ void Ui::update() {
             dirty = true;
             break;
         case GestureType::HoldRepeat:
-            stepVolume(g, now);
+            for (int i = 0; i < g.repeats; i++)
+                stepVolume(g, now);
             break;
         case GestureType::DragY:
             if (view.screen == Screen::Speakers && !view.pickerOpen) {
@@ -257,7 +264,8 @@ void Ui::update() {
         view.notice.clear();
         dirty = true;
     }
-    if (!screenOff && (dirty || s.revision != lastRevision)) {
+    // Drawing a frame hides touch samples, so it waits while a touch could become a swipe.
+    if (!screenOff && (dirty || s.revision != lastRevision) && !gestures.deferRender(now)) {
         render();
         dirty = false;
         lastRevision = s.revision;

@@ -3,6 +3,7 @@
 #include "Network.h"
 #include <Gesture.h>
 #include <M5Unified.h>
+#include <Pending.h>
 #include <Volume.h>
 class Ui {
     Network& network;
@@ -15,9 +16,7 @@ class Ui {
     // A touch or button press that began while the screen was off only wakes it.
     bool swallowTouch = false, swallowButtons = false;
     uint32_t lastInput = 0, lastRevision = UINT32_MAX, noticeUntil = 0;
-    // The room whose join or leave is in flight, and whether it was in the session before.
-    uint32_t pendingSince = 0;
-    bool pendingWasMember = false;
+    remote::PendingChange pending; // the join or leave in flight, mirrored in view.pendingRoom
     int brightness = -1;
     void show(const std::string& text, uint32_t ms);
     void send(CommandType type, const std::string& room, int delta = 0,

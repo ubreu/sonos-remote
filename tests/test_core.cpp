@@ -1,4 +1,5 @@
 #include <Gesture.h>
+#include <Pending.h>
 #include <Sonos.h>
 #include <Text.h>
 #include <Volume.h>
@@ -335,5 +336,54 @@ int main() {
     CHECK(clampScroll(500, 6, 4, 70) == 140);
     CHECK(clampScroll(50, 3, 4, 70) == 0);
     CHECK(clampScroll(50, 0, 4, 70) == 0);
+    {
+        // Rendering is slow enough to hide touch samples, so it waits while a touch could still
+        // turn into a swipe: a young still touch, or a horizontal drag.
+        using GT = GestureType;
+        GestureRecognizer g;
+        CHECK(!g.deferRender(0));
+        g.feed(true, 233, 300, 1000);
+        CHECK(g.deferRender(1000) && g.deferRender(1119));
+        CHECK(!g.deferRender(1120)); // settled: the pressed highlight may be drawn
+        g.feed(true, 180, 300, 1130);
+        g.feed(true, 120, 300, 1150);
+        CHECK(g.deferRender(1500)); // swiping
+        CHECK(g.feed(false, 0, 0, 1520).type == GT::SwipeLeft);
+        CHECK(!g.deferRender(1520));
+        g.feed(true, 233, 200, 2000);
+        g.feed(true, 233, 240, 2020);
+        CHECK(!g.deferRender(2020)); // a scrolling list follows the finger
+        g.feed(false, 0, 0, 2040);
+        // Hold repeats catch up when samples arrive late.
+        g.feed(true, 316, 340, 3000);
+        auto first = g.feed(true, 316, 340, 3400);
+        CHECK(first.type == GT::HoldRepeat && first.repeats == 1);
+        auto late = g.feed(true, 316, 340, 3650);
+        CHECK(late.type == GT::HoldRepeat && late.repeats == 2);
+        CHECK(g.feed(true, 316, 340, 3690).type == GT::None);
+        CHECK(g.feed(true, 316, 340, 3700).repeats == 1);
+        g.feed(false, 0, 0, 3720);
+    }
+    {
+        using O = PendingChange::Outcome;
+        PendingChange p;
+        CHECK(!p.active());
+        p.begin("L", false, "old error", 1000);
+        CHECK(p.active() && p.room() == "L");
+        CHECK(p.check(true, false, "old error", 1100) == O::Waiting); // stale message
+        CHECK(p.check(true, false, "", 1200) == O::Waiting);
+        CHECK(p.check(true, false, "old error", 1300) == O::Failed); // same text, but new
+        CHECK(!p.active() && p.room().empty());
+        p.begin("L", false, "", 2000);
+        CHECK(p.check(true, false, "Join: 500", 2100) == O::Failed);
+        p.begin("L", false, "", 2000);
+        CHECK(p.check(true, true, "", 2500) == O::Done && !p.active());
+        p.begin("L", true, "", 3000);
+        CHECK(p.check(false, false, "", 3100) == O::Gone);
+        p.begin("L", true, "", 4000);
+        CHECK(p.check(true, true, "", 8999) == O::Waiting);
+        CHECK(p.check(true, true, "", 9000) == O::TimedOut);
+        CHECK(p.check(true, true, "", 9100) == O::Waiting && !p.active()); // idle
+    }
     std::cout << "PASS: " << checks << " checks\n";
 }

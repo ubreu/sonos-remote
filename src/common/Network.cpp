@@ -379,8 +379,18 @@ void Network::run() {
                 if (ready && r && s.selected == c.room) {
                     bool ok;
                     if (c.type == CommandType::VolumeBy) {
+                        // Merge the volume steps already waiting, so that a long hold costs
+                        // one request pair at a time and the shown number never trails.
+                        int delta = c.delta;
+                        Command more;
+                        while (xQueuePeek(queue, &more, 0) == pdTRUE &&
+                               more.type == CommandType::VolumeBy &&
+                               std::strcmp(more.room, c.room) == 0 &&
+                               xQueueReceive(queue, &more, 0) == pdTRUE)
+                            delta += more.delta;
+                        delta = std::max(-100, std::min(100, delta));
                         int volume = 0;
-                        ok = sessionsMode.load() && sonos.adjustGroupVolume(*r, c.delta, volume);
+                        ok = sessionsMode.load() && sonos.adjustGroupVolume(*r, delta, volume);
                         if (ok) {
                             s.playback.groupVolumeKnown = true;
                             s.playback.groupVolume = volume;
