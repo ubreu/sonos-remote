@@ -50,6 +50,14 @@ void Ui::tap(const remote::Gesture& g) {
             send(CommandType::Next, s.selected);
     }
 }
+void Ui::stepVolume(const remote::Gesture& g, uint32_t now) {
+    if (view.screen != Screen::Volume)
+        return;
+    if (inCircle(g.x, g.y, MINUS_X, STEP_Y, HIT_R))
+        stepper.step(-1, now);
+    else if (inCircle(g.x, g.y, PLUS_X, STEP_Y, HIT_R))
+        stepper.step(1, now);
+}
 void Ui::update() {
     M5.update();
     const auto now = millis();
@@ -91,6 +99,8 @@ void Ui::update() {
             dirty = true;
             break;
         case GestureType::HoldRepeat:
+            stepVolume(g, now);
+            break;
         case GestureType::DragY:
             break;
         default: // the touch ended
@@ -100,9 +110,22 @@ void Ui::update() {
                 go(1, false);
             else if (g.type == GestureType::SwipeRight)
                 go(-1, false);
-            else if (g.type == GestureType::Tap)
+            else if (g.type == GestureType::Tap) {
+                // A hold already stepped the volume; its release must not add one more.
+                if (!g.held)
+                    stepVolume(g, now);
                 tap(g);
+            }
         }
+    }
+
+    stepper.sync(s.playback.groupVolume, s.playback.groupVolumeKnown && s.available, now);
+    if (const int delta = stepper.takePending(now))
+        send(CommandType::VolumeBy, s.selected, delta);
+    if (stepper.shown() != view.volumeShown || stepper.known() != view.volumeKnown) {
+        view.volumeShown = stepper.shown();
+        view.volumeKnown = stepper.known();
+        dirty = true;
     }
 
     const auto age = now - lastInput;

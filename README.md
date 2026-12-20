@@ -7,7 +7,7 @@ Standalone 2.4 GHz Wi-Fi remote for a local Sonos system. C++17, Arduino ESP32, 
 | Device | PlatformIO env | State |
 |---|---|---|
 | M5Stack StickS3 | `sticks3` (default) | Full button UI, described below |
-| M5Stack StopWatch | `stopwatch` | Status screen only; touch UI to follow |
+| M5Stack StopWatch | `stopwatch` | Touch UI: Player, Volume and Speakers screens, described under StopWatch controls |
 
 Pass `-e <env>` to `pio run` to pick the device. The commands and the Controls and Power management sections below describe the StickS3.
 
@@ -55,6 +55,20 @@ The power button remains hardware-controlled: single click powers on/resets, dou
 
 The remote shows selected room, playing/paused/unknown state, available track/artist/album metadata and selected-room volume. The display dims after 10 seconds, blanks after 30 seconds. The first press after blanking wakes the screen only; the following press executes the action.
 
+## StopWatch controls
+
+The StopWatch controls a Sonos *session*: the selected room together with every room grouped with it. It has three screens. Swipe left or right to move between them; the dots at the bottom show where you are.
+
+| Screen | Shows | Touch |
+|---|---|---|
+| Player | Session name, title, artist | Tap play/pause, previous or next |
+| Volume | Volume of the whole session | Tap − or + for one step; hold to keep stepping |
+| Speakers | All rooms, with the ones in the session marked | View only for now |
+
+Button A toggles play/pause and button B cycles through the screens; verify which physical button is which on your unit. A swipe never triggers a control, and a touch that drifts off a button is ignored.
+
+The screen dims after 10 seconds without input and switches off after 30 seconds. The first touch or button press only wakes it, and the watch returns to the Player. Connection problems appear on the Player in place of title and artist.
+
 ## Project layout
 
 ```text
@@ -68,9 +82,11 @@ src/
     Network.h/.cpp              FreeRTOS task, Wi-Fi, SSDP, HTTP, NVS
   devices/
     sticks3/Ui.h/.cpp           M5GFX rendering, buttons, inactivity
-    stopwatch/Ui.h/.cpp         status screen (touch UI to follow)
+    stopwatch/Ui.h/.cpp         touch input, navigation, inactivity
+    stopwatch/Draw.h/.cpp       M5GFX rendering of each screen
+    stopwatch/Layout.h          geometry of the round display
 lib/
-  RemoteCore/src/               platform-independent SOAP, topology, metadata
+  RemoteCore/src/               platform-independent SOAP, topology, sessions, metadata, touch gestures
   TinyXML2/                     vendored upstream TinyXML2 10.0.0 + license
 tests/
   test_core.cpp                 fake transport and parser unit checks

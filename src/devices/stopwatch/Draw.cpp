@@ -1,11 +1,12 @@
 #include "Draw.h"
 #include "Layout.h"
 #include <Text.h>
+#include <algorithm>
 using namespace layout;
 namespace {
 constexpr uint16_t COLOR_BG = 0x0000, COLOR_PANEL = 0x1906, COLOR_WHITE = 0xffff,
                    COLOR_MUTED = 0x9cf3, COLOR_ACCENT = 0x6e9c, COLOR_WARN = 0xfca0,
-                   COLOR_DOT = 0x4208;
+                   COLOR_DOT = 0x4208, COLOR_MEMBER = 0x11a7;
 // A font plus how to feed it: Unicode fonts take UTF-8, the built-in bitmap font takes CP437.
 struct Face {
     const lgfx::IFont* font;
@@ -95,6 +96,73 @@ void player(LovyanGFX& d, const Snapshot& s, const View& v) {
     } else
         d.fillTriangle(PLAY_X - 16, y - 28, PLAY_X - 16, y + 28, PLAY_X + 28, y, icon);
 }
+void volume(LovyanGFX& d, const Snapshot& s, const View& v) {
+    const int inner = RING_R - RING_W / 2, outer = RING_R + RING_W / 2;
+    d.fillArc(CX, CY, inner, outer, 135.0f, 405.0f, COLOR_PANEL);
+    if (v.volumeKnown && v.volumeShown > 0)
+        d.fillArc(CX, CY, inner, outer, 135.0f, 135.0f + 270.0f * v.volumeShown / 100,
+                  COLOR_ACCENT);
+    label(d, bodyFace, COLOR_MUTED, currentSessionName(s), 150, CX, 320);
+    if (v.volumeKnown) {
+        d.setFont(&fonts::Font8);
+        d.setTextSize(1);
+        d.setTextColor(COLOR_WHITE);
+        d.setTextDatum(middle_center);
+        d.drawNumber(v.volumeShown, CX, CY + 5);
+    } else
+        label(d, titleFace, COLOR_MUTED, "--", CY + 5);
+    const uint16_t glyph = v.volumeKnown ? COLOR_WHITE : COLOR_MUTED;
+    d.fillSmoothCircle(MINUS_X, STEP_Y, STEP_R,
+                       pressedOn(v, MINUS_X, STEP_Y) ? COLOR_ACCENT : COLOR_PANEL);
+    d.fillRect(MINUS_X - 18, STEP_Y - 4, 36, 8, glyph);
+    d.fillSmoothCircle(PLUS_X, STEP_Y, STEP_R,
+                       pressedOn(v, PLUS_X, STEP_Y) ? COLOR_ACCENT : COLOR_PANEL);
+    d.fillRect(PLUS_X - 18, STEP_Y - 4, 36, 8, glyph);
+    d.fillRect(PLUS_X - 4, STEP_Y - 18, 8, 36, glyph);
+}
+void speakers(LovyanGFX& d, const Snapshot& s, const View& v) {
+    label(d, bodyFace, COLOR_WHITE, "Speakers", 82);
+    const int current = remote::sessionOf(s.sessions, s.selected);
+    // Rows scroll underneath the title and the page dots.
+    d.setClipRect(0, ROW_Y0 - 6, 2 * R, ROWS_VISIBLE * ROW_PITCH + 2);
+    for (size_t i = 0; i < s.rooms.size(); i++) {
+        const auto& room = s.rooms[i];
+        const int y = ROW_Y0 + int(i) * ROW_PITCH - v.scroll;
+        if (y + ROW_H < ROW_Y0 - 6 || y > ROW_Y0 + ROWS_VISIBLE * ROW_PITCH)
+            continue;
+        const int half = std::min(chordHalfWidth(y), chordHalfWidth(y + ROW_H));
+        if (half < 80)
+            continue;
+        const int session = remote::sessionOf(s.sessions, room.id);
+        const bool member = current >= 0 && session == current;
+        const bool pending = v.pendingRoom == room.id;
+        d.fillSmoothRoundRect(CX - half, y, 2 * half, ROW_H, ROW_H / 2,
+                              member ? COLOR_MEMBER : COLOR_PANEL);
+        const int markX = CX - half + 34, yc = y + ROW_H / 2;
+        if (member && !pending)
+            d.fillSmoothCircle(markX, yc, 13, COLOR_ACCENT);
+        else {
+            d.drawCircle(markX, yc, 13, COLOR_MUTED);
+            d.drawCircle(markX, yc, 12, COLOR_MUTED);
+        }
+        const int textX = markX + 28, textW = CX + half - 24 - textX;
+        const bool other = !member && session >= 0 && s.sessions[session].playing;
+        use(d, bodyFace, pending ? COLOR_MUTED : COLOR_WHITE);
+        d.setTextDatum(middle_left);
+        d.drawString(fit(d, bodyFace, room.name, textW).c_str(), textX, other ? yc - 10 : yc);
+        if (other) {
+            const auto& title = s.sessions[session].title;
+            use(d, smallFace, COLOR_WARN);
+            d.setTextDatum(middle_left);
+            d.drawString(
+                fit(d, smallFace, title.empty() ? "playing" : "playing " + title, textW).c_str(),
+                textX, yc + 17);
+        }
+    }
+    d.clearClipRect();
+    if (s.rooms.empty())
+        label(d, bodyFace, COLOR_WARN, "No rooms found", CY);
+}
 } // namespace
 void drawInit() {
     pick(titleFace, {{&fonts::lgfxJapanGothicP_40, 1, false, "lgfxJapanGothicP_40"},
@@ -122,10 +190,10 @@ void drawScreen(LovyanGFX& d, const Snapshot& s, const View& v) {
         player(d, s, v);
         break;
     case Screen::Volume:
-        label(d, bodyFace, COLOR_WHITE, "Volume", CY);
+        volume(d, s, v);
         break;
     case Screen::Speakers:
-        label(d, bodyFace, COLOR_WHITE, "Speakers", CY);
+        speakers(d, s, v);
         break;
     }
     if (!v.notice.empty())

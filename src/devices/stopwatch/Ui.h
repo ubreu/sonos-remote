@@ -3,11 +3,13 @@
 #include "Network.h"
 #include <Gesture.h>
 #include <M5Unified.h>
+#include <Volume.h>
 class Ui {
     Network& network;
     Snapshot latest;
     M5Canvas canvas;
     remote::GestureRecognizer gestures;
+    remote::VolumeStepper stepper;
     View view;
     bool sprite = false, dirty = true, screenOff = false;
     // A touch or button press that began while the screen was off only wakes it.
@@ -19,6 +21,7 @@ class Ui {
               const std::string& session = {});
     void go(int direction, bool wrap);
     void tap(const remote::Gesture& g);
+    void stepVolume(const remote::Gesture& g, uint32_t now);
     void render();
 
   public:
