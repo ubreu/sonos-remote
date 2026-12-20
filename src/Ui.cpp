@@ -1,4 +1,5 @@
 #include "Ui.h"
+#include <Text.h>
 #include <algorithm>
 namespace {
 constexpr uint16_t COLOR_BG = 0x0842, COLOR_PANEL = 0x1906, COLOR_WHITE = 0xffff,
@@ -6,20 +7,8 @@ constexpr uint16_t COLOR_BG = 0x0842, COLOR_PANEL = 0x1906, COLOR_WHITE = 0xffff
 constexpr uint32_t HOLD = 600, DIM = 10000, OFF = 30000;
 const char* menu[] = {"Rooms", "Next track", "Previous track", "Refresh rooms", "Back"};
 constexpr size_t MENU_LEN = sizeof(menu) / sizeof(menu[0]);
-std::string ascii(const std::string& s) {
-    std::string result;
-    for (unsigned char c : s) {
-        if (c >= 32 && c < 127)
-            result += char(c);
-        else if (c >= 0xc0)
-            result += '?';
-        else if (c == '\n' || c == '\r' || c == '\t')
-            result += ' ';
-    }
-    return result;
-}
 std::string clipped(const std::string& s, size_t width) {
-    auto r = ascii(s);
+    auto r = remote::displayText(s);
     return r.size() <= width ? r : r.substr(0, width - 3) + "...";
 }
 template <typename D>
@@ -30,7 +19,7 @@ void line(D& d, int x, int y, const std::string& s, uint16_t color = COLOR_WHITE
     d.print(s.c_str());
 }
 template <typename D> void title(D& d, const std::string& s, int x, int y) {
-    auto t = ascii(s);
+    auto t = remote::displayText(s);
     size_t p = 0;
     for (int i = 0; i < 3 && p < t.size(); i++) {
         size_t end = std::min(p + 10, t.size());
@@ -185,6 +174,9 @@ void Ui::update() {
 }
 void Ui::render(const Snapshot& s) {
     auto draw = [&](auto& d) {
+        // Strings are single-byte CP437 (see remote::displayText), not UTF-8.
+        d.setAttribute(lgfx::utf8_switch, false);
+        d.setAttribute(lgfx::cp437_switch, true);
         d.fillScreen(COLOR_BG);
         line(d, 7, 7, "SONOS REMOTE", COLOR_ACCENT);
         line(d, 105, 7, s.wifi ? "NET" : "OFF", s.wifi ? COLOR_ACCENT : COLOR_WARN);

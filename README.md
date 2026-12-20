@@ -83,6 +83,6 @@ The configuration uses ESP32-S3 DevKitC as a generic target, 8 MB flash, 8 MB OP
 
 ## Known limitations / next steps
 
-Not implemented: favourites, artwork, grouping/ungrouping, mute, group volume, Wi-Fi setup portal, OTA, gestures, deep sleep, and full international-font support. The current display substitutes unsupported non-ASCII text with question marks; long titles are clipped. Metadata may be unavailable for certain sources. No realtime event subscriptions: polling provides eventual consistency. A fixed seed is IPv4 only. A command can wait behind an outstanding HTTP poll, especially for an unreachable speaker; the UI remains responsive but this is not a hard realtime control system.
+Not implemented: favourites, artwork, grouping/ungrouping, mute, group volume, Wi-Fi setup portal, OTA, gestures, deep sleep, and full international-font support. Western European accented letters (Latin-1) are shown using the built-in font; other scripts appear as question marks. Long titles are clipped. Metadata may be unavailable for certain sources. No realtime event subscriptions: polling provides eventual consistency. A fixed seed is IPv4 only. A command can wait behind an outstanding HTTP poll, especially for an unreachable speaker; the UI remains responsive but this is not a hard realtime control system.
 
 This is an initial firmware release, not a certified Sonos accessory. Test physical button mapping, display orientation, USB flashing, network operation, and power consumption on your unit before relying on it.

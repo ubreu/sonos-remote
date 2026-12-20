@@ -1,4 +1,5 @@
 #include <Sonos.h>
+#include <Text.h>
 #include <cassert>
 #include <deque>
 #include <iostream>
@@ -165,5 +166,17 @@ int main() {
     p = client.poll(room);
     CHECK(!p.transportKnown && p.volumeKnown && p.volume == 20 && p.title.empty());
     fake.clear();
+    CHECK(displayText("Plain text") == "Plain text");
+    CHECK(displayText("K\xc3\xbc"
+                      "che") == "K\x81"
+                                "che");
+    CHECK(displayText("\xc3\x84\xc3\x96\xc3\x9c\xc3\xa4\xc3\xb6\xc3\xbc\xc3\x9f") ==
+          "\x8e\x99\x9a\x84\x94\x81\xe1");
+    CHECK(displayText("Caf\xc3\xa9 S\xc3\xa3o") == "Caf\x82 Sao");
+    CHECK(displayText("a\xe2\x80\x99"
+                      "b \xe2\x80\x93 c\xe2\x80\xa6") == "a'b - c...");
+    CHECK(displayText("\xe6\x97\xa5\xf0\x9f\x8e\xb5") == "??");
+    CHECK(displayText("a\tb\nc\x01") == "a b c");
+    CHECK(displayText("bad\xc3") == "bad?" && displayText("\xff\x80z") == "??z");
     std::cout << "PASS: " << checks << " checks\n";
 }
