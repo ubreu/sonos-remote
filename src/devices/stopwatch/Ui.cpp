@@ -120,6 +120,12 @@ void Ui::settleSpeakers(uint32_t now) {
     }
     if (!pending.active())
         return;
+    // The only animation: ten frames a second, and only while a change is in flight.
+    const int spin = int(now / 100 % 10) * 36;
+    if (spin != view.spin && view.screen == Screen::Speakers) {
+        view.spin = spin;
+        dirty = true;
+    }
     bool present = false;
     for (auto& r : s.rooms)
         present = present || r.id == pending.room();

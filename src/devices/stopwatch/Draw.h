@@ -14,6 +14,7 @@ struct View {
     bool volumeKnown = false;
     int scroll = 0;
     std::string pendingRoom;
+    int spin = 0; // degrees; turns the mark of the pending room
     int pressedX = 0, pressedY = 0;
     bool pressed = false;
 };

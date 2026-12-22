@@ -164,7 +164,11 @@ void speakers(LovyanGFX& d, const Snapshot& s, const View& v) {
         d.fillSmoothRoundRect(CX - half, y, 2 * half, ROW_H, ROW_H / 2,
                               member ? COLOR_MEMBER : COLOR_PANEL);
         const int markX = CX - half + 34, yc = y + ROW_H / 2;
-        if (member && !pending)
+        if (pending) {
+            // A join or leave can take several seconds, so the mark turns until it settles.
+            d.fillArc(markX, yc, 11, 13, 0.0f, 360.0f, COLOR_DOT);
+            d.fillArc(markX, yc, 10, 14, float(v.spin), float(v.spin + 100), COLOR_ACCENT);
+        } else if (member)
             d.fillSmoothCircle(markX, yc, 13, COLOR_ACCENT);
         else {
             d.drawCircle(markX, yc, 13, COLOR_MUTED);
