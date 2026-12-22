@@ -35,6 +35,7 @@ struct Snapshot {
 };
 class Network {
     QueueHandle_t queue = nullptr;
+    TaskHandle_t task = nullptr;
     std::mutex mutex;
     Snapshot shared;
     std::atomic<bool> idle{false}, sessionsMode{false};
@@ -52,7 +53,6 @@ class Network {
     bool submit(CommandType type, const std::string& room = {}, int delta = 0,
                 const std::string& session = {});
     void readIfNew(Snapshot& target);
-    void setIdle(bool value) {
-        idle.store(value);
-    }
+    // Idle means the screen is off: the worker then stops polling and catches up on wake.
+    void setIdle(bool value);
 };

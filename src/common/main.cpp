@@ -26,5 +26,5 @@ void setup() {
 }
 void loop() {
     ui->update();
-    delay(20);
+    delay(ui->asleep() ? 50 : 20); // input only has to wake the screen while it is off
 }

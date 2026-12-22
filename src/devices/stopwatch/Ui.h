@@ -32,5 +32,8 @@ class Ui {
   public:
     explicit Ui(Network& n) : network(n), canvas(&M5.Display) {}
     void begin();
+    bool asleep() const {
+        return screenOff;
+    }
     void update();
 };

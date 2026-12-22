@@ -115,7 +115,7 @@ bool Network::start() {
     queue = xQueueCreate(8, sizeof(Command));
     if (!queue)
         return false;
-    if (xTaskCreate(entry, "sonos-network", 16384, this, 1, nullptr) != pdPASS) {
+    if (xTaskCreate(entry, "sonos-network", 16384, this, 1, &task) != pdPASS) {
         vQueueDelete(queue);
         queue = nullptr;
         return false;
@@ -131,7 +131,15 @@ bool Network::submit(CommandType t, const std::string& id, int delta, const std:
     c.delta = int8_t(std::max(-100, std::min(100, delta)));
     std::memcpy(c.room, id.c_str(), id.size());
     std::memcpy(c.session, session.c_str(), session.size());
-    return xQueueSend(queue, &c, 0) == pdTRUE;
+    if (xQueueSend(queue, &c, 0) != pdTRUE)
+        return false;
+    xTaskNotifyGive(task); // the worker may be waiting
+    return true;
+}
+void Network::setIdle(bool value) {
+    idle.store(value);
+    if (task)
+        xTaskNotifyGive(task);
 }
 void Network::readIfNew(Snapshot& target) {
     std::lock_guard<std::mutex> lock(mutex);
@@ -187,7 +195,7 @@ void Network::run() {
     // sessions other than the current one.
     uint32_t regroupAt = 0, lastOther = 0;
     size_t otherIndex = 0;
-    bool topologyDue = true, pollDue = true;
+    bool topologyDue = true, pollDue = true, wasIdle = false;
     std::string workingSeed = seed;
     auto refresh = [&](bool forceDiscovery) {
         std::vector<remote::Room> rooms;
@@ -415,14 +423,21 @@ void Network::run() {
             refresh(false);
             continue;
         }
-        uint32_t topologyInterval = idle.load() ? 120000 : 30000;
-        if (!s.available)
-            topologyInterval = 15000;
-        if (topologyDue || millis() - lastTopology >= topologyInterval) {
+        // With the screen off nothing is polled on a timer. Waking makes a poll due, and a
+        // topology older than its interval is refreshed first.
+        const bool sleeping = idle.load();
+        if (sleeping != wasIdle) {
+            wasIdle = sleeping;
+            WiFi.setSleep(sleeping ? WIFI_PS_MAX_MODEM : WIFI_PS_MIN_MODEM);
+            if (!sleeping)
+                pollDue = true;
+        }
+        const uint32_t topologyInterval = s.available ? 30000 : 15000;
+        if (topologyDue || (!sleeping && millis() - lastTopology >= topologyInterval)) {
             refresh(false);
             continue;
         }
-        if (s.available && (pollDue || millis() - lastPoll >= (idle.load() ? 30000 : 2500))) {
+        if (s.available && (pollDue || (!sleeping && millis() - lastPoll >= 2500))) {
             if (auto r = selectedRoom()) {
                 s.playback = sonos.poll(*r);
                 if (!s.playback.transportKnown && !s.playback.volumeKnown) {
@@ -446,7 +461,7 @@ void Network::run() {
         }
         // One other session per round, and only when nothing is waiting, so that showing what
         // plays elsewhere never holds up a command for long.
-        if (sessionsMode.load() && s.available && !idle.load() && s.sessions.size() > 1 &&
+        if (sessionsMode.load() && s.available && !sleeping && s.sessions.size() > 1 &&
             millis() - lastOther >= 5000 && uxQueueMessagesWaiting(queue) == 0) {
             lastOther = millis();
             const int current = remote::sessionOf(s.sessions, s.selected);
@@ -464,6 +479,7 @@ void Network::run() {
                 }
             }
         }
-        delay(50);
+        // Returns at once when a command arrives or the screen changes state.
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(sleeping ? 1000 : 50));
     }
 }

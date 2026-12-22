@@ -106,7 +106,7 @@ The UI task uses immutable copies of published snapshots under a mutex; the work
 
 ## Power management
 
-This baseline uses display dim/off, ESP32 Wi-Fi modem sleep, slower idle polling and disabled unused microphone/speaker/IMU initialization. It intentionally does **not** use deep sleep or PMIC sleep modes. That keeps the live WLAN association and reduces wake delay. Wi-Fi and ESP32 stay active, so expect limited battery life from the 250 mAh cell. Measure current on actual hardware before changing the strategy. Charge via USB-C; power off via the hardware button when not using the remote for longer periods.
+This baseline uses display dim/off, ESP32 Wi-Fi modem sleep and disabled unused microphone/speaker/IMU initialization. While the screen is off the remote stops polling the speakers, runs the CPU at 80 MHz instead of 240 MHz, uses the deeper Wi-Fi modem sleep and checks for input every 50 ms instead of every 20 ms; waking the screen refreshes the state at once, so it can show the old state for a moment. It intentionally does **not** use deep sleep or PMIC sleep modes. That keeps the live WLAN association and reduces wake delay. Wi-Fi and ESP32 stay active, so expect limited battery life from the 250 mAh cell. Measure current on actual hardware before changing the strategy. Charge via USB-C; power off via the hardware button when not using the remote for longer periods.
 
 ## Tests
 

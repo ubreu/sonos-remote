@@ -256,6 +256,7 @@ void Ui::update() {
             view.pressed = false;
         }
         M5.Display.setBrightness(brightness);
+        setCpuFrequencyMhz(screenOff ? 80 : 240); // 80 MHz is the least Wi-Fi works with
         network.setIdle(screenOff);
         dirty = true;
     }
