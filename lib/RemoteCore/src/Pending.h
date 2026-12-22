@@ -10,7 +10,9 @@ class PendingChange {
     uint32_t since = 0;
 
   public:
-    static constexpr uint32_t TIMEOUT = 5000;
+    // Longer than the slowest regrouping: a coordinator playing Spotify takes about 6 s to
+    // leave, and the new grouping is looked up again 1.5 s after that.
+    static constexpr uint32_t TIMEOUT = 15000;
     enum class Outcome { Waiting, Done, Failed, TimedOut, Gone };
     // `message` is the status text showing at the time of the tap. It may be an old error, so
     // the same text only counts as this change failing once it has been seen cleared.

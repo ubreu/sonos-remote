@@ -175,6 +175,16 @@ bool planLeave(const std::vector<Room>& rooms, const std::string& selected,
             }
     return true;
 }
+bool sameSession(const std::vector<Room>& rooms, const std::string& a, const std::string& b) {
+    const Room *ra = nullptr, *rb = nullptr;
+    for (auto& r : rooms) {
+        if (r.id == a)
+            ra = &r;
+        if (r.id == b)
+            rb = &r;
+    }
+    return ra && rb && ra->coordinatorId == rb->coordinatorId;
+}
 std::string soapEnvelope(const std::string& service, const std::string& action, const Args& args) {
     std::string s = "<?xml version=\"1.0\" encoding=\"utf-8\"?><s:Envelope "
                     "xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "

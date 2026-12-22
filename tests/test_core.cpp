@@ -306,6 +306,8 @@ int main() {
         CHECK(!planLeave(r, "B", "B", next)); // last speaker
         CHECK(!planLeave(r, "K", "B", next)); // not in the session
         CHECK(!planLeave(r, "nope", "K", next));
+        CHECK(sameSession(r, "K", "L") && sameSession(r, "L", "K") && sameSession(r, "K", "K"));
+        CHECK(!sameSession(r, "K", "B") && !sameSession(r, "K", "nope"));
         Fake f;
         Sonos so(f);
         f.add("SetAVTransportURI");
@@ -381,9 +383,9 @@ int main() {
         p.begin("L", true, "", 3000);
         CHECK(p.check(false, false, "", 3100) == O::Gone);
         p.begin("L", true, "", 4000);
-        CHECK(p.check(true, true, "", 8999) == O::Waiting);
-        CHECK(p.check(true, true, "", 9000) == O::TimedOut);
-        CHECK(p.check(true, true, "", 9100) == O::Waiting && !p.active()); // idle
+        CHECK(p.check(true, true, "", 18999) == O::Waiting); // a slow leave is still pending
+        CHECK(p.check(true, true, "", 19000) == O::TimedOut);
+        CHECK(p.check(true, true, "", 19100) == O::Waiting && !p.active()); // idle
     }
     std::cout << "PASS: " << checks << " checks\n";
 }

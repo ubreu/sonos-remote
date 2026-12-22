@@ -49,6 +49,8 @@ int sessionOf(const std::vector<Session>& sessions, const std::string& roomId);
 // other member by room name, so control stays with the rooms that keep playing.
 bool planLeave(const std::vector<Room>& rooms, const std::string& selected,
                const std::string& leaving, std::string& newSelected);
+// Whether both rooms are known and share a coordinator.
+bool sameSession(const std::vector<Room>& rooms, const std::string& a, const std::string& b);
 class Sonos {
     Transport& http;
     bool request(const std::string& ip, const std::string& service, const std::string& action,

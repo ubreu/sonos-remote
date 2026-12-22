@@ -44,7 +44,12 @@ class Http : public remote::Transport {
         if (!http.begin(client, url.c_str()))
             return {-1, {}};
         http.setConnectTimeout(1000);
-        http.setTimeout(1500);
+        // A speaker that regroups hands its stream over before it answers, which takes longer
+        // than any other request.
+        const bool regroup =
+            action.find("#BecomeCoordinatorOfStandaloneGroup") != std::string::npos ||
+            action.find("#SetAVTransportURI") != std::string::npos;
+        http.setTimeout(regroup ? 10000 : 1500);
         http.setReuse(false);
         http.addHeader("Content-Type", "text/xml; charset=utf-8");
         http.addHeader("SOAPACTION", action.c_str());
@@ -260,6 +265,27 @@ void Network::run() {
                 return &r;
         return nullptr;
     };
+    // A leave of the selected room whose request failed may still have happened, so the
+    // topology decides whether control moves on to the room that keeps playing.
+    std::string handoverFrom, handoverTo;
+    auto settleHandover = [&]() {
+        if (handoverTo.empty() || s.selected != handoverFrom || !s.available)
+            return false;
+        bool both = false;
+        for (auto& r : s.rooms)
+            both = both || r.id == handoverTo;
+        if (!both || !selectedRoom() || remote::sameSession(s.rooms, handoverFrom, handoverTo))
+            return false;
+        s.selected = handoverTo;
+        s.playback = {};
+        s.message = "";
+        if (havePrefs)
+            prefs.putString("room", handoverTo.c_str());
+        handoverTo.clear();
+        pollDue = true;
+        publish(s);
+        return true;
+    };
     for (;;) {
         bool connected = WiFi.status() == WL_CONNECTED;
         if (connected != s.wifi) {
@@ -324,6 +350,7 @@ void Network::run() {
                 s.busy = true;
                 s.message = "";
                 publish(s);
+                handoverTo.clear();
                 bool ready = true;
                 if (millis() - lastTopology >= 5000)
                     ready = refresh(false);
@@ -352,6 +379,9 @@ void Network::run() {
                                 s.selected = next;
                                 if (havePrefs)
                                     prefs.putString("room", next.c_str());
+                            } else if (!ok && next != s.selected) {
+                                handoverFrom = s.selected;
+                                handoverTo = next;
                             }
                         }
                     }
@@ -361,7 +391,8 @@ void Network::run() {
                     }
                     if (sent) {
                         // Sonos reports the new grouping with a short delay, so look twice.
-                        refresh(false);
+                        if (refresh(false) && settleHandover())
+                            failure.clear();
                         regroupAt = millis() + 1500;
                         if (!regroupAt)
                             regroupAt = 1;
@@ -420,7 +451,9 @@ void Network::run() {
         }
         if (regroupAt && int32_t(millis() - regroupAt) >= 0) {
             regroupAt = 0;
-            refresh(false);
+            if (refresh(false))
+                settleHandover();
+            handoverTo.clear();
             continue;
         }
         // With the screen off nothing is polled on a timer. Waking makes a poll due, and a
