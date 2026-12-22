@@ -59,6 +59,12 @@ The remote shows selected room, playing/paused/unknown state, available track/ar
 
 The StopWatch controls a Sonos *session*: the selected room together with every room grouped with it. It has three screens. Swipe left or right to move between them; the dots at the bottom show where you are.
 
+| Player | Session picker | Volume | Speakers |
+|---|---|---|---|
+| <img src="docs/images/stopwatch-player.svg" width="180" alt="Player screen: session name, title, artist and transport buttons"> | <img src="docs/images/stopwatch-picker.svg" width="180" alt="Session picker: the current session and another one that is playing"> | <img src="docs/images/stopwatch-volume.svg" width="180" alt="Volume screen: ring, session volume 35, minus and plus buttons"> | <img src="docs/images/stopwatch-speakers.svg" width="180" alt="Speakers screen: four rooms, two of them in the session"> |
+
+Mock-ups drawn from the firmware's layout, not photos of the device. The session picker is not a fourth screen; it opens on top of the Player.
+
 | Screen | Shows | Touch |
 |---|---|---|
 | Player | Session name, title, artist | Tap play/pause, previous or next |
@@ -91,6 +97,7 @@ src/
     stopwatch/Ui.h/.cpp         touch input, navigation, inactivity
     stopwatch/Draw.h/.cpp       M5GFX rendering of each screen
     stopwatch/Layout.h          geometry of the round display
+docs/images/                    README mock-ups of the StopWatch screens
 lib/
   RemoteCore/src/               platform-independent SOAP, topology, sessions, metadata, touch gestures
   TinyXML2/                     vendored upstream TinyXML2 10.0.0 + license

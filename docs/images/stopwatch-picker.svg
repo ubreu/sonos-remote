@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 506 506" width="506" height="506" role="img" aria-label="StopWatch session picker screen (mock-up)">
+  <title>StopWatch session picker screen (mock-up)</title>
+  <!-- Mock-up of the StopWatch session picker screen. Coordinates inside the display group are those of
+       src/devices/stopwatch/Layout.h; shapes and colours follow Draw.cpp. -->
+  <defs>
+    <clipPath id="screen"><circle cx="233" cy="233" r="233"/></clipPath>
+  </defs>
+  <circle cx="253" cy="253" r="249" fill="#16181c" stroke="#3a3d44" stroke-width="4"/>
+  <g transform="translate(20 20)" clip-path="url(#screen)" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">
+    <rect width="466" height="466" fill="#000000"/>
+    <text x="233" y="102" font-size="28" fill="#ffffff">Sessions</text>
+    <rect x="37" y="130" width="392" height="84" rx="42" fill="#10353a"/>
+    <text x="77" y="168" font-size="28" fill="#ffffff" text-anchor="start">Kitchen + 1</text>
+    <text x="77" y="197" font-size="20" fill="#6bd2e6" text-anchor="start">Blue in Green</text>
+    <rect x="27" y="230" width="412" height="84" rx="42" fill="#192031"/>
+    <text x="67" y="268" font-size="28" fill="#ffffff" text-anchor="start">Office</text>
+    <text x="67" y="297" font-size="20" fill="#9c9e9c" text-anchor="start">Morning News</text>
+  </g>
+</svg>

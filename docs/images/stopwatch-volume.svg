@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 506 506" width="506" height="506" role="img" aria-label="StopWatch Volume screen (mock-up)">
+  <title>StopWatch Volume screen (mock-up)</title>
+  <!-- Mock-up of the StopWatch Volume screen. Coordinates inside the display group are those of
+       src/devices/stopwatch/Layout.h; shapes and colours follow Draw.cpp. -->
+  <defs>
+    <clipPath id="screen"><circle cx="233" cy="233" r="233"/></clipPath>
+  </defs>
+  <circle cx="253" cy="253" r="249" fill="#16181c" stroke="#3a3d44" stroke-width="4"/>
+  <g transform="translate(20 20)" clip-path="url(#screen)" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">
+    <rect width="466" height="466" fill="#000000"/>
+    <path d="M80.97 385.03A215 215 0 1 1 385.03 385.03" fill="none" stroke="#192031" stroke-width="22"/>
+    <path d="M80.97 385.03A215 215 0 0 1 93.37 69.51" fill="none" stroke="#6bd2e6" stroke-width="22"/>
+    <text x="233" y="160" font-size="28" fill="#9c9e9c">Kitchen + 1</text>
+    <text x="233" y="265" font-size="75" font-weight="bold" fill="#ffffff">35</text>
+    <circle cx="150" cy="340" r="38" fill="#192031"/>
+    <rect x="132" y="336" width="36" height="8" fill="#ffffff"/>
+    <circle cx="316" cy="340" r="38" fill="#192031"/>
+    <rect x="298" y="336" width="36" height="8" fill="#ffffff"/>
+    <rect x="312" y="322" width="8" height="36" fill="#ffffff"/>
+    <circle cx="209" cy="430" r="6" fill="#424142"/>
+    <circle cx="233" cy="430" r="6" fill="#ffffff"/>
+    <circle cx="257" cy="430" r="6" fill="#424142"/>
+  </g>
+</svg>
